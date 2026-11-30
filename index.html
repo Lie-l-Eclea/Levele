@@ -1640,6 +1640,9 @@ function toHangul(ipa) {
 
 /* ---------- 실행 ---------- */
 var compiled = null;
+/* 접어에는 강세가 오지 않음. 접어는 강세 삽입 규칙과, 마지막 발음 모음에 강세를 주는 어말 ə→œ 규칙을 뺀 묶음으로 변환(강세를 받지 않은 ɯ는 œ가 아니라 ə로 남음) */
+var CLITIC_SKIP = ["/!/B(X)(C)(C)_V", "/!/#(X)(C)(C)_V", "!//_…!", "ə/œ/_C(C)(C)ə#"];
+function noStress(rules) { return rules.filter(function (r) { return CLITIC_SKIP.indexOf(r.src) < 0; }); }
 function compileFrom(st) {
   var pc = parseCats(st.cats);
   var s1 = compileSet(st.r1, pc.cats, "내부형 규칙");
@@ -1647,7 +1650,7 @@ function compileFrom(st) {
   var sf = compileSet(typeof st.rf === "string" ? st.rf : DEFAULTS.rf, pc.cats, "문자형 규칙");
   var s2 = compileSet(st.r2, pc.cats, "기본 표기 규칙");
   var s3 = compileSet(st.r3, pc.cats, "발음 규칙");
-  return { r1: s1.rules, r1a: s1a.rules, rf: sf.rules, r2: s2.rules, r3: s3.rules, errors: pc.errors.concat(s1.errors, sf.errors, s2.errors, s3.errors) };
+  return { r1: s1.rules, r1c: noStress(s1.rules), r1a: s1a.rules, r1ac: noStress(s1a.rules), rf: sf.rules, r2: s2.rules, r3: s3.rules, errors: pc.errors.concat(s1.errors, sf.errors, s2.errors, s3.errors) };
 }
 /* 문자형의 바탕: 철자 공고화(접촉 후 약 295년) 때까지의 변화. 내부형 규칙 8단계까지와 9단계의 c → s, r·χ → ʁ 합류까지.
    - 화석의 c·s 비음형(ž·z)은 ɲ·ʒ 대신 c·ʃ로 남김(비모음 글자 뒤의 c·ʃ로 읽힘). 어두는 내부형과 같이 ɲ → n → d
@@ -1671,9 +1674,9 @@ function scriptBase(text) {
   }
   return out.join("\n");
 }
-function scriptOf(part, trace) {
+function scriptOf(part, trace, clitic) {
   try {
-    var b = runSet(part, compiled.r1a);
+    var b = runSet(part, clitic ? compiled.r1ac : compiled.r1a);
     if (part.indexOf("%") >= 0) b = "%" + b;
     return runSet(b, compiled.rf, trace);
   } catch (e) { return "?"; }
@@ -1839,6 +1842,7 @@ function convert(text) {
   items.forEach(function (it) {
     if (!it.word) return;
     it.t1 = []; it.t0 = []; it.t2 = []; it.t3 = [];
+    var R1 = it.clitic ? compiled.r1c : compiled.r1;
     /* $어근: 에냥포브르조어 어근에서 에클라이아어 입력을 유추. $어근은 에냥어 경로, $%어근은 포브르어 경로 */
     var pefM = /^\$(%?)(.+)$/.exec(it.raw);
     if (pefM && window.PEF) {
@@ -1865,9 +1869,9 @@ function convert(text) {
         }
       }
       it.input = segs.join("");
-      it.form = segs.filter(function (x, k) { return k % 2 === 0; }).map(function (part) { return runSet(part, compiled.r1, it.t1); }).join("");
-      it.script = segs.filter(function (x, k) { return k % 2 === 0; }).map(function (part) { return scriptOf(part, it.t0); }).join("");
-    } else { it.form = runSet(it.input, compiled.r1, it.t1); it.script = scriptOf(it.input, it.t0); }
+      it.form = segs.filter(function (x, k) { return k % 2 === 0; }).map(function (part) { return runSet(part, R1, it.t1); }).join("");
+      it.script = segs.filter(function (x, k) { return k % 2 === 0; }).map(function (part) { return scriptOf(part, it.t0, it.clitic); }).join("");
+    } else { it.form = runSet(it.input, R1, it.t1); it.script = scriptOf(it.input, it.t0, it.clitic); }
     var sp0 = hyphenate(it.input, runSet(it.form, compiled.r2, it.t2));
     /* 축약형에 모음이 남는 표지(kal-, ire- 등)도 아포스트로피로 붙임(cal'eucle, ar'rip) */
     keptMarks.forEach(function (p) {
@@ -3662,11 +3666,11 @@ if (ghToken() && ghBase()) ghSync(true, true); else if (!ghToken()) ghPublicPull
 if (typeof window !== "undefined") window.__eklea = { convert: convert, compileAll: compileAll, state: state };
 })();
 </script>
-<script src="fed.js?v=1.33.5"></script>
-<script src="fed-model.js?v=1.33.5"></script>
-<script src="fed-ui.js?v=1.33.5"></script>
-<script src="fed-lex.js?v=1.33.5"></script>
-<script src="fed-judge.js?v=1.33.5"></script>
+<script src="fed.js?v=1.33.6"></script>
+<script src="fed-model.js?v=1.33.6"></script>
+<script src="fed-ui.js?v=1.33.6"></script>
+<script src="fed-lex.js?v=1.33.6"></script>
+<script src="fed-judge.js?v=1.33.6"></script>
 <script>(function(){var t=window.FED&&FED.VERSION?FED.VERSION:null;Array.prototype.forEach.call(document.querySelectorAll(".fedVerTxt"),function(n){n.textContent=t||"?";});var e2=document.getElementById("fedVerT");if(e2)e2.textContent=t||"?";var e=document.getElementById("fedVer");if(e)e.textContent=window.FED?(FED.VERSION||"(fed.js 구버전: 강력 새로고침 필요)"):"(fed.js 로드 실패)";})();</script>
 
 </body></html>
