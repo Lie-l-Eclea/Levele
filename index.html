@@ -1904,7 +1904,7 @@ function convert(text) {
       main += sp; form += it.form; script += it.script; ipa += it.ipa; ko += it.ko;
     }
     else {
-      if (it.joiner && prevIt && prevIt.elided) { form += it.raw; script += it.raw; ko += it.raw; return; }
+      if (it.joiner && prevIt && prevIt.elided) { main += it.raw; form += it.raw; script += it.raw; ko += it.raw; return; }  /* 축약된 접어도 ' 뒤에 띄어 씀 (ir' arèt) */
       main += it.raw; form += it.raw; script += it.raw; ko += it.raw;
       var prev = items[i - 1];
       ipa += (prev && prev.liaison) ? "" : it.raw;
@@ -3666,11 +3666,11 @@ if (ghToken() && ghBase()) ghSync(true, true); else if (!ghToken()) ghPublicPull
 if (typeof window !== "undefined") window.__eklea = { convert: convert, compileAll: compileAll, state: state };
 })();
 </script>
-<script src="fed.js?v=1.33.6"></script>
-<script src="fed-model.js?v=1.33.6"></script>
-<script src="fed-ui.js?v=1.33.6"></script>
-<script src="fed-lex.js?v=1.33.6"></script>
-<script src="fed-judge.js?v=1.33.6"></script>
+<script src="fed.js?v=1.33.7"></script>
+<script src="fed-model.js?v=1.33.7"></script>
+<script src="fed-ui.js?v=1.33.7"></script>
+<script src="fed-lex.js?v=1.33.7"></script>
+<script src="fed-judge.js?v=1.33.7"></script>
 <script>(function(){var t=window.FED&&FED.VERSION?FED.VERSION:null;Array.prototype.forEach.call(document.querySelectorAll(".fedVerTxt"),function(n){n.textContent=t||"?";});var e2=document.getElementById("fedVerT");if(e2)e2.textContent=t||"?";var e=document.getElementById("fedVer");if(e)e.textContent=window.FED?(FED.VERSION||"(fed.js 구버전: 강력 새로고침 필요)"):"(fed.js 로드 실패)";})();</script>
 
 </body></html>
