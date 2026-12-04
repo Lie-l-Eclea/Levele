@@ -253,6 +253,20 @@ button.fed-j[data-l="ok"] { background: transparent; border-style: dashed; borde
 @media (max-width: 520px) { .view-tab { font-size: 0.92rem; padding: 6px 8px 8px; } }
 .out.main { font-size: 1.5rem; }
 .badge.fossil { background: var(--dusk); color: var(--surface); }
+.need-box { margin-top: 8px; }
+.need-add { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.need-add input { flex: 1 1 9em; min-width: 0; font-size: 16px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--fg); }
+.need-bulk { margin: 4px 0 8px; }
+.need-bulk > summary { cursor: pointer; color: var(--muted); font-size: 0.9rem; min-height: 32px; padding: 4px 0; }
+.need-bulk textarea { width: 100%; box-sizing: border-box; font-size: 16px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--fg); }
+.need-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.need-row .nm { font-weight: 700; min-width: 4em; }
+.need-row .nmemo { color: var(--muted); font-size: 0.86rem; flex: 1 1 10em; min-width: 0; overflow-wrap: anywhere; }
+.need-row .nword { font-family: var(--font-lang); font-size: 0.9rem; }
+.need-row .nacts { display: flex; gap: 6px; align-items: center; margin-left: auto; }
+.need-row select { font-size: 16px; }
+.need-row.done .nm { color: var(--muted); text-decoration: line-through; }
+.need-row input.nedit { font-size: 16px; padding: 4px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--fg); min-width: 0; flex: 1 1 8em; }
 .stat-box { min-width: 0; max-width: 100%; border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; background: var(--surface); }
 .stat-box > summary { cursor: pointer; font-weight: 700; padding: 6px 0; min-height: 32px; }
 .stat-tools { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin: 4px 0 6px; }
@@ -681,6 +695,29 @@ qeri</textarea>
           <select id="statRef"><option value="tok">실제 문장 (사용 빈도로 가중)</option><option value="type">사전 낱말 (가중 없음)</option></select></div>
         <p class="hint">기준치는 프랑스어 어휘 자료 Lexique 3.82(낱말 약 14만 개)에서 센 음소 비율이며 고칠 수 있습니다. "실제 문장"은 사용 빈도로 가중한 값이라 le·de 같은 기능어가 크게 반영되고, "사전 낱말"은 낱말마다 한 번씩 센 값이라 활용형과 긴 파생어가 크게 반영됩니다. 에클레아어 쪽은 단어장의 단어마다 한 번씩 셉니다.</p>
         <div id="statPhon"></div>
+      </details>
+      <details class="stat-box need-box" id="needBox">
+        <summary>필요 단어 <span id="needCount"></span></summary>
+        <p class="hint">아직 단어장에 없어서 만들어야 할 뜻을 모아 둡니다. GitHub eutche 저장소의 needs.json에 저장되며, 토큰이 있으면 단어장과 같이 자동 저장됩니다. 같은 뜻의 단어가 단어장에 들어오면 자동으로 '완료'가 됩니다.</p>
+        <div class="need-add">
+          <input id="needMean" autocomplete="off" placeholder="뜻 (예: 법)" aria-label="필요한 뜻">
+          <input id="needMemo" autocomplete="off" placeholder="메모 (예: 법무장관)" aria-label="메모">
+          <button type="button" id="needAddOne" class="primary">추가</button>
+        </div>
+        <details class="need-bulk">
+          <summary>여러 개 한꺼번에 넣기</summary>
+          <textarea id="needBulk" rows="5" spellcheck="false" placeholder="한 줄에 하나씩. 뜻 뒤에 : 를 쓰고 메모를 적을 수 있습니다.&#10;법 : 법무장관&#10;사회 : 사회상설위, 사회보건장관"></textarea>
+          <div class="need-add"><input id="needSrc" autocomplete="off" placeholder="출처 (선택, 모두에 붙음. 예: 부처 직함)" aria-label="출처"><button type="button" id="needAddBulk" class="primary">모두 추가</button></div>
+        </details>
+        <div class="chips" id="needChips">
+          <button class="chip" type="button" data-f="open" aria-pressed="true">남은 것</button>
+          <button class="chip" type="button" data-f="need" aria-pressed="false">필요</button>
+          <button class="chip" type="button" data-f="cand" aria-pressed="false">후보 있음</button>
+          <button class="chip" type="button" data-f="done" aria-pressed="false">완료</button>
+          <button class="chip" type="button" data-f="all" aria-pressed="false">전체</button>
+        </div>
+        <p class="status" id="needStatus"></p>
+        <div id="needList"></div>
       </details>
 
       <form class="lex-form" id="lexForm" hidden>
@@ -2912,7 +2949,7 @@ var ORIGIN_NAME = { a: "정복층 언어", e: "에클레아어 신어", b: "에�
 var MEAN_LIST = MEAN_DATA.map(function (d) { return { text: d[0], f: d[1], dom: MEAN_FIELDS[d[1]][0], score: d[2], core: d[3] === 1, exp: d[4], en: d[5] }; });
 /* 라이프치히·자카르타 기초어 100개도 뜻마다 예상 기원을 따로 배정함 (정복층 60 : 에냥어 37 : 포브르어 3, tools/assign_origin.py) */
 function originsOf(m) { return [m.exp]; }
-function suggestOf(m) { return (m.core ? "기초 100 · " : "") + "예상 " + ORIGIN_NAME[m.exp]; }
+function suggestOf(m) { if (m.needId) return m.memo || "모아 둔 뜻"; return (m.core ? "기초 100 · " : "") + "예상 " + ORIGIN_NAME[m.exp]; }
 (function () { var sel = $("gDomain"); MEAN_FIELDS.forEach(function (fd, i) { if (!fd) return; var o = document.createElement("option"); o.value = String(i); o.textContent = fd[0]; sel.appendChild(o); }); })();
 function meanKey(t) { var m = t.match(/^(.*?)\s*\((.*)\)\s*$/); return m ? { key: m[1].trim(), hint: m[2].trim() } : { key: t.trim(), hint: "" }; }
 /* 단어장에 이미 있는 뜻인지: 뜻 칸을 쉼표 등으로 나눈 말과 견줌. 괄호로 구별한 뜻(눈 (날씨))은 단어장 뜻에 그 구별어가 있거나 단어장 뜻이 그 말 하나뿐일 때만 있는 것으로 봄 */
@@ -3080,7 +3117,7 @@ function renderPair() {
   }));
   tools.appendChild(tbtn("남은 뜻 다시", "뜻 다시", "단어가 이어지지 않은 뜻을 모두 새로 뽑습니다", function () {
     var keep = pair.items.map(function (it) { return it.mean; });
-    var free = pair.items.filter(function (it) { return !it.word && !hasForm(it); });
+    var free = pair.items.filter(function (it) { return !it.word && !hasForm(it) && !it.needId; });
     if (!free.length) { $("gStatus").textContent = "비어 있는 뜻이 없습니다."; return; }
     pushHist();
     var fresh = pickMeanings(free.length, keep);
@@ -3119,7 +3156,7 @@ function renderPair() {
       var f = pickMeanings(1, keep)[0];
       if (!f) { $("gStatus").textContent = "이 분야에 남은 뜻이 없습니다."; return; }
       pushHist();
-      it.mean = f.text; it.dom = f.dom; it.f = f.f; it.core = f.core; renderPair();
+      it.mean = f.text; it.dom = f.dom; it.f = f.f; it.core = f.core; it.exp = f.exp; it.en = f.en; it.needId = null; it.memo = ""; renderPair();
     }, "icon"));
     top.appendChild(btn("✕", "이 뜻 빼기", function () {
       pushHist(); unlink(it); pair.items.splice(pair.items.indexOf(it), 1);
@@ -3233,6 +3270,7 @@ function addPairs() {
     return lex.col.doc().set(data);
   });
   Promise.all(jobs).then(function () {
+    if (typeof needMarkDone === "function") { var nch = false; ready.forEach(function (it) { if (it.needId && needMarkDone(it.needId, it.manual.trim())) nch = true; }); if (nch) needChanged(); }
     pair.items = pair.items.filter(function (it) { return ready.indexOf(it) < 0; });
     pair.sel = pair.items.length ? { t: "m", id: pair.items[0].id } : null;
     pair.hist = []; pair.redo = []; /* 단어장에 들어간 것은 되돌릴 수 없으므로 기록을 비움 */
@@ -3484,6 +3522,7 @@ function lexRefresh() {
   lex.words.sort(function (x, y) { return (x.n || 0) - (y.n || 0); });
   lexPersist(); lexCache = {}; renderLex(); renderDiff();
   if (typeof ghChanged === "function") ghChanged();
+  if (typeof needAutoDone === "function" && need && need.known) needAutoDone();
 }
 function newId() { return "w" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
 function startLex() {
@@ -3663,14 +3702,209 @@ function ghPublicPull() {
 }
 if (ghToken() && ghBase()) ghSync(true, true); else if (!ghToken()) ghPublicPull();
 
+/* ---- 필요 단어 (eutche/needs.json) ---- */
+var NEED_KEY = "eklea-needs-v1", NEED_BASE_KEY = "eklea-needs-base-v1";
+var NEED_GH = { path: "needs.json" };
+var NEED_ST = { need: "필요", cand: "후보 있음", done: "완료" };
+var need = { items: [], filter: "open", running: false, dirty: false, timer: null, applying: false, editing: null, known: null };
+function needLoad() { try { var a = JSON.parse(load(NEED_KEY) || "null"); if (Array.isArray(a)) return a; } catch (e) {} return []; }
+function needBase() { try { var b = JSON.parse(load(NEED_BASE_KEY) || "null"); if (b && Array.isArray(b.items)) return b; } catch (e) {} return null; }
+function needId() { return "n" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+function needMaxN() { return need.items.reduce(function (m, x) { return Math.max(m, x.n || 0); }, 0); }
+function needMeans(w) { return String(w.mean || "").split(/[,，/·;]/).map(function (t) { return t.replace(/\(.*?\)/g, "").trim(); }).filter(Boolean); }
+function needFindWord(mean) {
+  var m = mean.trim(); if (!m) return null;
+  for (var i = 0; i < lex.words.length; i++) if (needMeans(lex.words[i]).indexOf(m) >= 0) return lex.words[i];
+  return null;
+}
+function needChanged() {
+  save(NEED_KEY, JSON.stringify(need.items)); renderNeed();
+  if (need.applying || !ghToken()) return;
+  needMsg("변경됨, 곧 GitHub에 저장합니다");
+  clearTimeout(need.timer); need.timer = setTimeout(function () { needSync(true); }, 3000);
+}
+function needMsg(t) { $("needStatus").textContent = t; }
+function needAdd(list) {
+  var n = needMaxN(), added = 0, dup = [], have = [];
+  list.forEach(function (o) {
+    var m = o.mean.trim(); if (!m) return;
+    if (need.items.some(function (x) { return x.mean === m; })) { dup.push(m); return; }
+    var w = needFindWord(m);
+    if (w) have.push(m + " → " + (w.input || w.head));
+    need.items.push({ id: needId(), n: ++n, mean: m, memo: (o.memo || "").trim(), src: (o.src || "").trim(), status: w ? "done" : "need", word: w ? (w.input || w.head) : "" });
+    added++;
+  });
+  if (added) needChanged();
+  needMsg(added + "개 추가" + (dup.length ? ", 이미 목록에 있음: " + dup.join(", ") : "") + (have.length ? ", 단어장에 이미 있어 완료로 넣음: " + have.join(", ") : ""));
+  return added;
+}
+function needParse(text, src) {
+  return text.split(/\n/).map(function (line) {
+    var t = line.trim(); if (!t) return null;
+    var k = t.search(/\s*[:：\t]\s*|\s+[—–-]\s+/);
+    if (k < 0) return { mean: t, memo: "", src: src };
+    var sep = t.slice(k).match(/^\s*[:：\t]\s*|^\s+[—–-]\s+/)[0];
+    return { mean: t.slice(0, k), memo: t.slice(k + sep.length), src: src };
+  }).filter(Boolean);
+}
+function renderNeed() {
+  var list = $("needList"); if (!list) return;
+  var open = need.items.filter(function (x) { return x.status !== "done"; }).length;
+  $("needCount").textContent = "(남은 것 " + open + " / 전체 " + need.items.length + ")";
+  Array.prototype.forEach.call(document.querySelectorAll("#needChips .chip"), function (c) { c.setAttribute("aria-pressed", c.getAttribute("data-f") === need.filter ? "true" : "false"); });
+  list.innerHTML = "";
+  var f = need.filter;
+  var rows = need.items.filter(function (x) { return f === "all" || (f === "open" ? x.status !== "done" : x.status === f); })
+    .sort(function (a, b) { return (a.n || 0) - (b.n || 0); });
+  if (!rows.length) { list.appendChild(el("p", "hint", need.items.length ? "이 조건에 맞는 항목이 없습니다." : "아직 모은 뜻이 없습니다.")); return; }
+  rows.forEach(function (x) {
+    var row = el("div", "need-row" + (x.status === "done" ? " done" : ""));
+    if (need.editing === x.id) {
+      var im = el("input", "nedit"); im.value = x.mean; im.setAttribute("aria-label", "뜻");
+      var io = el("input", "nedit"); io.value = x.memo || ""; io.placeholder = "메모"; io.setAttribute("aria-label", "메모");
+      var is = el("input", "nedit"); is.value = x.src || ""; is.placeholder = "출처"; is.setAttribute("aria-label", "출처");
+      row.appendChild(im); row.appendChild(io); row.appendChild(is);
+      var a0 = el("span", "nacts");
+      a0.appendChild(btn("저장", "고친 내용 저장", function () {
+        var m = im.value.trim(); if (!m) { needMsg("뜻을 비울 수 없습니다."); return; }
+        x.mean = m; x.memo = io.value.trim(); x.src = is.value.trim(); need.editing = null; needChanged();
+      }, "primary"));
+      a0.appendChild(btn("취소", "고치기 취소", function () { need.editing = null; renderNeed(); }));
+      row.appendChild(a0); list.appendChild(row); return;
+    }
+    row.appendChild(el("span", "nm", x.mean));
+    var memo = [x.memo, x.src ? "출처: " + x.src : ""].filter(Boolean).join(" · ");
+    row.appendChild(el("span", "nmemo", memo));
+    if (x.word) row.appendChild(el("span", "nword", x.word));
+    var acts = el("span", "nacts");
+    var sel = document.createElement("select"); sel.setAttribute("aria-label", x.mean + " 상태");
+    Object.keys(NEED_ST).forEach(function (k) { var o = document.createElement("option"); o.value = k; o.textContent = NEED_ST[k]; if (k === x.status) o.selected = true; sel.appendChild(o); });
+    sel.addEventListener("change", function () { x.status = sel.value; if (x.status !== "done") x.word = ""; needChanged(); });
+    acts.appendChild(sel);
+    if (x.status !== "done") acts.appendChild(btn("단어 만들기", "단어 생성 탭에서 이 뜻에 단어를 잇습니다", function () { needToGen(x); }, "primary"));
+    acts.appendChild(btn("고치기", "뜻·메모·출처 고치기", function () { need.editing = x.id; renderNeed(); }));
+    acts.appendChild(btn("삭제", "목록에서 빼기", function () {
+      if (!confirm("'" + x.mean + "'을(를) 필요 단어 목록에서 뺄까요?")) return;
+      need.items = need.items.filter(function (y) { return y !== x; }); needChanged();
+    }));
+    row.appendChild(acts);
+    list.appendChild(row);
+  });
+}
+/* 단어 생성 탭의 짝짓기 칸에 이 뜻을 카드로 넣음 */
+function needToGen(x) {
+  showView("gen");
+  var item = { mean: x.mean, dom: "필요 단어", needId: x.id, memo: x.memo };
+  if (pair) {
+    var have = null; pair.items.forEach(function (it) { if (it.needId === x.id) have = it; });
+    if (!have) { var it = { id: ++pairSeq, mean: x.mean, dom: "필요 단어", f: "", core: false, exp: "", en: "", word: null, manual: pair.prefix, needId: x.id, memo: x.memo }; pair.items.unshift(it); have = it; }
+    pair.sel = { t: "m", id: have.id }; renderPair();
+    if (!pair.pool.length) needFillPool();
+  } else {
+    startPair([{ text: x.mean, dom: "필요 단어", f: "", core: false, exp: "", en: "" }], []);
+    pair.items[0].needId = x.id; pair.items[0].memo = x.memo; renderPair();
+    needFillPool();
+  }
+  $("gStatus").textContent = "'" + x.mean + "'을(를) 뜻 카드에 넣었습니다. 후보를 잇거나 형태를 직접 입력한 뒤 단어장에 추가하세요.";
+  var b = $("gPair"); if (b && b.scrollIntoView) b.scrollIntoView({ block: "start" });
+}
+function needFillPool() {
+  $("gStatus").textContent = "단어 후보를 만드는 중…";
+  findWords(10, pairExcl(), { dead: false }, function (res, msg) {
+    if (!pair) return;
+    res.forEach(function (w) { w.id = ++pairSeq; });
+    pair.pool = pair.pool.concat(res); $("gStatus").textContent = msg; renderPair();
+  }, function (p) { $("gStatus").textContent = p; });
+}
+/* 단어장에 새 단어가 들어오면 같은 뜻의 필요 단어를 완료로 */
+function needMarkDone(needIdV, input) {
+  var x = null; need.items.forEach(function (y) { if (y.id === needIdV) x = y; });
+  if (x && x.status !== "done") { x.status = "done"; x.word = input; return true; }
+  return false;
+}
+function needAutoDone() {
+  var ids = {}; lex.words.forEach(function (w) { ids[w.id] = true; });
+  if (!need.known) { need.known = ids; return; }
+  var fresh = lex.words.filter(function (w) { return !need.known[w.id]; });
+  need.known = ids;
+  if (!fresh.length) return;
+  var ch = false;
+  fresh.forEach(function (w) {
+    var ms = needMeans(w);
+    need.items.forEach(function (x) { if (x.status !== "done" && ms.indexOf(x.mean) >= 0) { x.status = "done"; x.word = w.input || w.head; ch = true; } });
+  });
+  if (ch) needChanged();
+}
+/* GitHub 동기화: 단어장과 같은 토큰, 같은 3방향 합치기 */
+function needApi() { return "https://api.github.com/repos/" + GH.owner + "/" + GH.repo + "/contents/" + NEED_GH.path; }
+function needSync(push, retried) {
+  if (!ghToken()) return Promise.resolve();
+  if (need.running) { need.dirty = true; return Promise.resolve(); }
+  need.running = true; clearTimeout(need.timer); needMsg("GitHub와 동기화하는 중…");
+  var done = function () { need.running = false; if (need.dirty) { need.dirty = false; needChanged(); } };
+  return fetch(needApi() + "?ref=" + GH.branch + "&t=" + Date.now(), { headers: ghHeaders(), cache: "no-store" }).then(function (r) {
+    if (r.status === 404) return { sha: null, items: [] };
+    if (!r.ok) { var e = new Error("HTTP " + r.status); e.status = r.status; throw e; }
+    return r.json().then(function (j) { var a = JSON.parse(ghB64dec(j.content || "")); if (!Array.isArray(a)) throw new Error("needs.json 형식이 올바르지 않습니다"); return { sha: j.sha, items: a }; });
+  }).then(function (rem) {
+    var base = needBase(), local = need.items.slice();
+    var merged = ghMerge(base ? base.items : null, local, rem.items);
+    var chL = ghStable(merged) !== ghStable(local), chR = ghStable(merged) !== ghStable(rem.items);
+    var finish = function (sha) {
+      save(NEED_BASE_KEY, JSON.stringify({ sha: sha, items: merged }));
+      if (chL) { need.applying = true; need.items = merged; needChanged(); need.applying = false; }
+      needMsg(ghTime() + " 동기화됨 (" + merged.length + "개" + (chL ? ", GitHub에서 받은 변경 반영" : "") + (chR && push ? ", 저장함" : "") + ")");
+    };
+    if (chR && push) {
+      var body = { message: "필요 단어 갱신 (" + merged.length + "개)", content: ghB64enc(JSON.stringify(merged, null, 1) + "\n"), branch: GH.branch };
+      if (rem.sha) body.sha = rem.sha;
+      return ghHttp(needApi(), { method: "PUT", headers: Object.assign({ "Content-Type": "application/json" }, ghHeaders()), body: JSON.stringify(body) })
+        .then(function (r) { finish(r.content.sha); });
+    }
+    finish(rem.sha);
+  }).catch(function (e) {
+    if ((e.status === 409 || e.status === 422) && !retried) { need.running = false; return needSync(push, true); }
+    needMsg("필요 단어 동기화 실패: " + (e.status === 401 ? "토큰이 올바르지 않습니다" : e.status === 403 ? "권한이 없습니다 (eutche 저장소 Contents 쓰기 권한 확인)" : (e.message || e)));
+  }).then(done, done);
+}
+function needPublicPull() {
+  var url = "https://raw.githubusercontent.com/" + GH.owner + "/" + GH.repo + "/" + GH.branch + "/" + NEED_GH.path + "?t=" + Date.now();
+  return fetch(url, { cache: "no-store" }).then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); }).then(function (rem) {
+    if (!Array.isArray(rem)) return;
+    var base = needBase(), local = need.items.slice();
+    var merged = (!base && !local.length) ? rem.slice() : ghMerge(base ? base.items : null, local, rem);
+    save(NEED_BASE_KEY, JSON.stringify({ sha: base ? base.sha : "", items: merged }));
+    if (ghStable(merged) !== ghStable(local)) { need.applying = true; need.items = merged; needChanged(); need.applying = false; }
+  }).catch(function () {});
+}
+need.items = needLoad();
+$("needAddOne").addEventListener("click", function () {
+  var m = $("needMean").value; if (!m.trim()) { needMsg("뜻을 입력하세요."); return; }
+  if (needAdd([{ mean: m, memo: $("needMemo").value, src: "" }])) { $("needMean").value = ""; $("needMemo").value = ""; }
+});
+$("needMean").addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); $("needAddOne").click(); } });
+$("needMemo").addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); $("needAddOne").click(); } });
+$("needAddBulk").addEventListener("click", function () {
+  var list = needParse($("needBulk").value, $("needSrc").value);
+  if (!list.length) { needMsg("넣을 줄이 없습니다."); return; }
+  if (needAdd(list)) $("needBulk").value = "";
+});
+$("needChips").addEventListener("click", function (e) { var c = e.target.closest(".chip"); if (c) { need.filter = c.getAttribute("data-f"); renderNeed(); } });
+/* 단어장 버튼(저장·불러오기)을 누르면 필요 단어도 함께 */
+document.querySelectorAll(".gh-push").forEach(function (b) { b.addEventListener("click", function () { needSync(true); }); });
+document.querySelectorAll(".gh-pull").forEach(function (b) { b.addEventListener("click", function () { needSync(false); }); });
+needAutoDone();
+renderNeed();
+if (ghToken()) needSync(true); else needPublicPull();
+
 if (typeof window !== "undefined") window.__eklea = { convert: convert, compileAll: compileAll, state: state };
 })();
 </script>
-<script src="fed.js?v=1.33.7"></script>
-<script src="fed-model.js?v=1.33.7"></script>
-<script src="fed-ui.js?v=1.33.7"></script>
-<script src="fed-lex.js?v=1.33.7"></script>
-<script src="fed-judge.js?v=1.33.7"></script>
+<script src="fed.js?v=1.34.0"></script>
+<script src="fed-model.js?v=1.34.0"></script>
+<script src="fed-ui.js?v=1.34.0"></script>
+<script src="fed-lex.js?v=1.34.0"></script>
+<script src="fed-judge.js?v=1.34.0"></script>
 <script>(function(){var t=window.FED&&FED.VERSION?FED.VERSION:null;Array.prototype.forEach.call(document.querySelectorAll(".fedVerTxt"),function(n){n.textContent=t||"?";});var e2=document.getElementById("fedVerT");if(e2)e2.textContent=t||"?";var e=document.getElementById("fedVer");if(e)e.textContent=window.FED?(FED.VERSION||"(fed.js 구버전: 강력 새로고침 필요)"):"(fed.js 로드 실패)";})();</script>
 
 </body></html>
