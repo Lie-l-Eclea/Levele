@@ -3816,6 +3816,27 @@ function needFillPool() {
     pair.pool = pair.pool.concat(res); $("gStatus").textContent = msg; renderPair();
   }, function (p) { $("gStatus").textContent = p; });
 }
+/* 단어장에 새로 들어온 단어와 같은 뜻의 뜻 카드, 같은 입력형의 후보를 단어 생성 탭에서 뺌 */
+function genPrune(fresh) {
+  var ms = {}, ins = {};
+  fresh.forEach(function (w) { needMeans(w).forEach(function (m) { ms[m] = true; }); if (w.input) ins[w.input.trim()] = true; });
+  var hitMean = function (t) { return needMeans({ mean: t }).some(function (m) { return ms[m]; }); };
+  if (pair) {
+    var before = pair.items.length + pair.pool.length;
+    pair.items = pair.items.filter(function (it) {
+      if (!hitMean(it.mean)) return true;
+      if (it.word && !ins[it.word.input]) pair.pool.push(it.word);
+      return false;
+    });
+    pair.pool = pair.pool.filter(function (w) { return !ins[w.input]; });
+    if (pair.items.length + pair.pool.length !== before) {
+      if (pair.sel && (pair.sel.t === "m" ? !findItem(pair.sel.id) : findPool(pair.sel.id) < 0)) pair.sel = null;
+      pair.hist = []; pair.redo = [];
+      renderPair();
+    }
+  }
+  Array.prototype.forEach.call(document.querySelectorAll("#gList .gen-row"), function (row) { if (row._c && ins[row._c.input]) row.parentNode.removeChild(row); });
+}
 /* 단어장에 새 단어가 들어오면 같은 뜻의 필요 단어를 완료로 */
 function needMarkDone(needIdV, input) {
   var x = null; need.items.forEach(function (y) { if (y.id === needIdV) x = y; });
@@ -3828,6 +3849,7 @@ function needAutoDone() {
   var fresh = lex.words.filter(function (w) { return !need.known[w.id]; });
   need.known = ids;
   if (!fresh.length) return;
+  genPrune(fresh);
   var ch = false;
   fresh.forEach(function (w) {
     var ms = needMeans(w);
@@ -3900,11 +3922,11 @@ if (ghToken()) needSync(true); else needPublicPull();
 if (typeof window !== "undefined") window.__eklea = { convert: convert, compileAll: compileAll, state: state };
 })();
 </script>
-<script src="fed.js?v=1.34.0"></script>
-<script src="fed-model.js?v=1.34.0"></script>
-<script src="fed-ui.js?v=1.34.0"></script>
-<script src="fed-lex.js?v=1.34.0"></script>
-<script src="fed-judge.js?v=1.34.0"></script>
+<script src="fed.js?v=1.34.1"></script>
+<script src="fed-model.js?v=1.34.1"></script>
+<script src="fed-ui.js?v=1.34.1"></script>
+<script src="fed-lex.js?v=1.34.1"></script>
+<script src="fed-judge.js?v=1.34.1"></script>
 <script>(function(){var t=window.FED&&FED.VERSION?FED.VERSION:null;Array.prototype.forEach.call(document.querySelectorAll(".fedVerTxt"),function(n){n.textContent=t||"?";});var e2=document.getElementById("fedVerT");if(e2)e2.textContent=t||"?";var e=document.getElementById("fedVer");if(e)e.textContent=window.FED?(FED.VERSION||"(fed.js 구버전: 강력 새로고침 필요)"):"(fed.js 로드 실패)";})();</script>
 
 </body></html>
