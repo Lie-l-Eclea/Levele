@@ -4,7 +4,7 @@ const PEF=require('../pef.js'), W=require(require('path').resolve(process.argv[2
 let bad=0, nd=0;
 for(const w of W){
   const d=PEF.derive(w.pef);
-  if(!d||d.pef!==w.pef||/[^ptkʃsmrlaeiouɯ]/.test(d.eny)||/[^%ptkbdgnmsxljwhƀđǥaeiouə]/.test(d.fov)){ if(bad++<10) console.log(w, d); }
+  if(!d||d.pef!==w.pef||/[^ptkʃsmrlaeiouɯ]/.test(d.egnand)||/[^%ptkbdgnmsxljwhƀđǥaeiouə]/.test(d.fovre)){ if(bad++<10) console.log(w, d); }
   const e=PEF.derive(w.pef.replace(/\./g,'')); if(!e||e.pef!==w.pef) nd++;
 }
 console.log('이상',bad,'/',W.length,' 점 없는 입력 분할 불일치',nd);

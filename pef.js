@@ -47,7 +47,7 @@
   function sylStr(a) { return a.map(function (x) { return x.on + x.nu + x.co; }).join("."); }
   /* 안쪽 모음이 빠져 만들어지는 자음군 중 에클라이아어에서 합법인 것 */
   var LEGAL_CL = function (c1, c2) { return (c1 === c2) || ("lrsʃ".indexOf(c1) >= 0 && "ptksʃlr".indexOf(c2) >= 0) || ("ptk".indexOf(c1) >= 0 && "lr".indexOf(c2) >= 0) || (c1 === "k" && c2 === "s"); };
-  function enyang(syl) {
+  function egnand(syl) {
     var s = str(syl);
     var m0 = { z: "t", c: "s", f: "p", "ɛ": "e", "ɔ": "a", y: "i", "ø": "e" };                // E0 새 조어 음소 θ(z) ç(c) ɸ(f) ɣ(v) ɛ ɔ y ø의 에냥어 반영
     s = s.replace(/[zcfɛɔyø]/g, function (c) { return m0[c]; }).replace(/v/g, "");
@@ -144,21 +144,21 @@
   }
 
   /* ---------- 에클라이아어 차용 (bToA) ---------- */
-  function toEklaiaFromEnyang(b) {
+  function toEklaiaFromEgnand(b) {
     var s = b.replace(/s(?=[aeiouɯ]|$)/g, "c").replace(/ʃ/g, "s");
     s = s.replace(/ɯ/g, "u").replace(/m/g, "p").replace(/n/g, "t");
     if (/^[^aeiouy]{2}/.test(s)) { var v = s.match(/[aeiouy]/); s = (v ? v[0] : "a") + s; }
     return s.replace(/tk/g, "kk").replace(/tp/g, "pp").replace(/pk/g, "kk");
   }
 
-  /* PEF 어근 → {syl, eny, ekl, fov} (잘못된 입력이면 null) */
+  /* PEF 어근 → {syl, pef, egnand(에냥어형), eklaia(에클라이아어 입력형), fovre(포브르어형)} (잘못된 입력이면 null) */
   function derive(root) {
     var syl = parse(root);
     if (!syl) return null;
-    var eny = enyang(syl);
-    return { syl: syl, pef: str(syl), eny: eny, ekl: toEklaiaFromEnyang(eny), fov: fovre(syl) };
+    var eg = egnand(syl);
+    return { syl: syl, pef: str(syl), egnand: eg, eklaia: toEklaiaFromEgnand(eg), fovre: fovre(syl) };
   }
 
-  root.PEF = { parse: parse, enyang: enyang, fovre: fovre, toEklaia: toEklaiaFromEnyang, derive: derive };
+  root.PEF = { parse: parse, egnand: egnand, fovre: fovre, toEklaia: toEklaiaFromEgnand, derive: derive };
   if (typeof module !== "undefined" && module.exports) module.exports = root.PEF;
 })(typeof window !== "undefined" ? window : globalThis);

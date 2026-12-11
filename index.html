@@ -1885,8 +1885,8 @@ function convert(text) {
     var pefM = /^\$(%?)(.+)$/.exec(it.raw);
     if (pefM && window.PEF) {
       var pd = window.PEF.derive(pefM[2]);
-      it.pef = pd ? { fov: !!pefM[1], d: pd } : { bad: true };
-      it.input = pd ? (pefM[1] ? pd.fov : pd.ekl) : "";
+      it.pef = pd ? { fovre: !!pefM[1], d: pd } : { bad: true };
+      it.input = pd ? (pefM[1] ? pd.fovre : pd.eklaia) : "";
     } else it.input = it.raw.toLowerCase().replace(/~/g, "+");
     /* 문법 표지 자동 축약(le-astel → l'astel, are-rip → ar'rip). 조건은 ELIDE 위 주석 참고 */
     var keptMarks = [];
@@ -1998,15 +1998,15 @@ function renderOutput() {
       lexPef = lex.words.filter(function (w) { return (w.pef || "").trim() && (w.input || "").toLowerCase() === rk; })[0] || null;
     }
     if (lexPef) {
-      var pd2 = window.PEF.derive(lexPef.pef), fv2 = /^%/.test(lexPef.input);
+      var pd2 = window.PEF.derive(lexPef.pef), isFovre2 = /^%/.test(lexPef.input);
       var ph2 = document.createElement("p"); ph2.className = "hint";
-      ph2.textContent = pd2 ? "단어장의 조어 어근 *" + pd2.pef + (fv2 ? " (포브르어 " + pd2.fov + ")" : " (에냥어 " + pd2.eny + " → 에클라이아어 입력 " + pd2.ekl + ")") : "단어장의 조어 어근 *" + lexPef.pef;
+      ph2.textContent = pd2 ? "단어장의 조어 어근 *" + pd2.pef + (isFovre2 ? " (포브르어 " + pd2.fovre + ")" : " (에냥어 " + pd2.egnand + " → 에클라이아어 입력 " + pd2.eklaia + ")") : "단어장의 조어 어근 *" + lexPef.pef;
       tr.appendChild(ph2);
     }
     if (it.pef) {
       var ph = document.createElement("p"); ph.className = "hint";
       ph.textContent = it.pef.bad ? "조어 어근으로 읽을 수 없습니다 (음절은 (C)V(C))"
-        : "조어 " + it.pef.d.pef + " → " + (it.pef.fov ? "포브르어 " + it.pef.d.fov : "에냥어 " + it.pef.d.eny + " → 에클라이아어 입력 " + it.pef.d.ekl);
+        : "조어 " + it.pef.d.pef + " → " + (it.pef.fovre ? "포브르어 " + it.pef.d.fovre : "에냥어 " + it.pef.d.egnand + " → 에클라이아어 입력 " + it.pef.d.eklaia);
       tr.appendChild(ph);
     }
     [["내부형 규칙", it.t1], ["문자형 규칙", it.t0], ["기본 표기 규칙", it.t2], ["발음 규칙", it.t3]].forEach(function (pair) {
@@ -2102,9 +2102,9 @@ var lexCache = {};
 var FOSSIL = "비음형 화석";
 /* 조어 어근 유형: egnand 에냥어 어근, fovre 포브르어 어근, tbd 에냥어·포브르어 기원인데 어근이 없음, none 어근 없음 */
 function rootType(w) {
-  var fov = /^%/.test(w.input || "") || tagsOf(w).indexOf("F 기원") >= 0;
-  if ((w.pef || "").trim()) return fov ? "fovre" : "egnand";
-  return fov || tagsOf(w).indexOf("에냥어 기원") >= 0 ? "tbd" : "none";
+  var isFovre = /^%/.test(w.input || "") || tagsOf(w).indexOf("F 기원") >= 0;
+  if ((w.pef || "").trim()) return isFovre ? "fovre" : "egnand";
+  return isFovre || tagsOf(w).indexOf("에냥어 기원") >= 0 ? "tbd" : "none";
 }
 function tagsOf(w) { return Array.isArray(w.tags) ? w.tags.filter(function (t) { return typeof t === "string" && t.trim(); }) : []; }
 function convOne(inp) {
@@ -3551,7 +3551,7 @@ $("views").addEventListener("click", function (e) {
     ta.value.split(/\s+/).filter(Boolean).slice(0, 500).forEach(function (w) {
       var tr = document.createElement("tr"), d = window.PEF.derive(w);
       if (!d) { cell(tr, w, "m"); var bad = cell(tr, "읽을 수 없는 어근 (음절은 (C)V(C))", "bad"); bad.colSpan = 4; rows.appendChild(tr); return; }
-      cell(tr, d.pef, "m"); cell(tr, d.eny, "m"); cell(tr, d.ekl, "m"); cell(tr, d.fov, "m");
+      cell(tr, d.pef, "m"); cell(tr, d.egnand, "m"); cell(tr, d.eklaia, "m"); cell(tr, d.fovre, "m");
       var td = document.createElement("td");
       [["$" + d.pef.replace(/\./g, "_"), "에냥어 경로"], ["$%" + d.pef.replace(/\./g, "_"), "포브르어 경로"]].forEach(function (p, k) {
         var b = document.createElement("button"); b.type = "button"; b.textContent = p[1]; b.className = "pef-send";
@@ -3975,11 +3975,11 @@ if (ghToken()) needSync(true); else needPublicPull();
 if (typeof window !== "undefined") window.__eklea = { convert: convert, compileAll: compileAll, state: state };
 })();
 </script>
-<script src="fed.js?v=1.35.2"></script>
-<script src="fed-model.js?v=1.35.2"></script>
-<script src="fed-ui.js?v=1.35.2"></script>
-<script src="fed-lex.js?v=1.35.2"></script>
-<script src="fed-judge.js?v=1.35.2"></script>
+<script src="fed.js?v=1.35.3"></script>
+<script src="fed-model.js?v=1.35.3"></script>
+<script src="fed-ui.js?v=1.35.3"></script>
+<script src="fed-lex.js?v=1.35.3"></script>
+<script src="fed-judge.js?v=1.35.3"></script>
 <script>(function(){var t=window.FED&&FED.VERSION?FED.VERSION:null;Array.prototype.forEach.call(document.querySelectorAll(".fedVerTxt"),function(n){n.textContent=t||"?";});var e2=document.getElementById("fedVerT");if(e2)e2.textContent=t||"?";var e=document.getElementById("fedVer");if(e)e.textContent=window.FED?(FED.VERSION||"(fed.js 구버전: 강력 새로고침 필요)"):"(fed.js 로드 실패)";})();</script>
 
 </body></html>
