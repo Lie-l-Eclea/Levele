@@ -966,7 +966,7 @@ r1: [
 "p/f/%…[lxh]_",
 "h//_",
 "p/f/%_",
-"; 5a. 접촉 이후 자음 변화 (에냥어·정복층 어휘에만. 포브르어 단어는 제외)",
+"; 5a. 접촉 이후 자음 변화 (에냥어·에라뉴어 어휘에만. 포브르어 단어는 제외)",
 "[kt]/[gd]/V(!)_(!)V/%…_",
 "p/b/_l/%…_",
 "@//_",
@@ -2155,7 +2155,7 @@ function renderLex() {
   var rootSel = $("lexRoot"), curRoot = rootSel.value, rootCount = { eny: 0, fov: 0, tbd: 0, none: 0 };
   words.forEach(function (x) { x.root = rootType(x.w); rootCount[x.root]++; });
   rootSel.innerHTML = "";
-  [["", "모든 어근 유형 (" + words.length + ")"], ["eny", "에냥어 어근 (" + rootCount.eny + ")"], ["fov", "포브르어 어근 (" + rootCount.fov + ")"], ["tbd", "어근 미정: 에냥어·포브르어 기원인데 어근 없음 (" + rootCount.tbd + ")"], ["none", "어근 없음: 정복층 등 (" + rootCount.none + ")"]].forEach(function (p) { var o = document.createElement("option"); o.value = p[0]; o.textContent = p[1]; rootSel.appendChild(o); });
+  [["", "모든 어근 유형 (" + words.length + ")"], ["eny", "에냥어 어근 (" + rootCount.eny + ")"], ["fov", "포브르어 어근 (" + rootCount.fov + ")"], ["tbd", "어근 미정: 에냥어·포브르어 기원인데 어근 없음 (" + rootCount.tbd + ")"], ["none", "어근 없음: 에라뉴어 등 (" + rootCount.none + ")"]].forEach(function (p) { var o = document.createElement("option"); o.value = p[0]; o.textContent = p[1]; rootSel.appendChild(o); });
   rootSel.value = curRoot;
 
   var q = $("lexSearch").value.trim().toLowerCase();
@@ -2348,11 +2348,11 @@ $("lexChips").addEventListener("click", function (e) {
 
 /* ---------- 어원·음소 통계 ---------- */
 var STORE_STAT = "eklea-stat-targets-v2";
-/* 어원 목표(%): 정복층은 소수 지배층이고 에냥어 화자가 약 8배 다수라 에냥어 44.5, 정복층 43.
+/* 어원 목표(%): 에라뉴인은 정복자로 들어온 소수 지배층이고 에냥어 화자가 약 8배 다수라 에냥어 44.5, 에라뉴어 43.
    포브르어는 늦게 온 소수 난민이라 8, 신어(합성) 4.3, 학술 차용은 0.2 이하. 이전 기본값(50/35/5/9.5/0.5)은 아래에서 새 값으로 바꿈 */
 var ORIGIN_TARGET0 = { a: 43, f: 8, b: 44.5, e: 4.3, l: 0.2 };
 var ORIGIN_TARGET_OLD = { a: 50, f: 35, b: 5, e: 9.5, l: 0.5 };
-var ORIGIN_LABEL = { a: "정복층 언어 계승어", f: "포브르어 차용", b: "에냥어 차용", e: "에클레아어 신어 (합성)", l: "학술 차용 (&)" };
+var ORIGIN_LABEL = { a: "에라뉴어 계승어", f: "포브르어 차용", b: "에냥어 차용", e: "에클레아어 신어 (합성)", l: "학술 차용 (&)" };
 /* 프랑스어 음소 비율(%): Lexique 3.82의 낱말 약 14만 개를 영화 자막 빈도와 책 빈도로 각각 가중해 센 값의 평균(data/french-phonemes.tsv).
    에클레아어에서 합쳐진 중모음은 합친 값(e+ɛ, o+ɔ, ø+œ). Lexique는 le·de·je의 모음을 ø/œ로 적으므로 œ가 높게 나옴 */
 var PHON_TARGET0 = { "p": 3.77, "b": 1.24, "t": 5.24, "d": 4.38, "k": 3.21, "g": 0.57, "f": 1.39, "v": 2.7, "s": 5.48, "z": 0.78, "ʃ": 0.65, "ʒ": 1.56, "m": 3.28, "n": 2.69, "ɲ": 0.12, "l": 6.32, "ʁ": 7.94, "j": 1.69, "w": 1.22, "ɥ": 0.52, "a": 8.34, "e": 11.12, "i": 5.0, "o": 3.21, "u": 2.32, "y": 2.3, "œ": 4.79, "ə": 1.49, "ɑ̃": 3.18, "ɔ̃": 1.93, "ɛ̃": 1.04, "œ̃": 0.53 };
@@ -2421,7 +2421,7 @@ function shortPhonemes() {
   out.sort(function (a, b) { return b.d - a.d; });
   return out;
 }
-var ORIGIN_SHORT = { a: "정복층", f: "포브르", b: "에냥", e: "신어", l: "학술" };
+var ORIGIN_SHORT = { a: "에라뉴", f: "포브르", b: "에냥", e: "신어", l: "학술" };
 var ORIGIN_BAND = 0.05, ORIGIN_BAND_MIN = 0.5;   /* 충족 범위: 목표 ±5%(상대값)와 ±0.5%p 중 넓은 쪽 */
 function sgn(x) { return (x > 0 ? "+" : x < 0 ? "−" : "±") + pct2(Math.abs(x)); }
 function pct2(x) { return (Math.round(x * 100) / 100).toFixed(2); }
@@ -2968,9 +2968,9 @@ function renderGenList(res) {
 }
 
 /* ---------- 뜻 생성과 짝짓기 ---------- */
-var ORIGIN_NAME = { a: "정복층 언어", e: "에클레아어 신어", b: "에냥어", f: "포브르어", l: "학술 차용" };
+var ORIGIN_NAME = { a: "에라뉴어", e: "에클레아어 신어", b: "에냥어", f: "포브르어", l: "학술 차용" };
 var MEAN_LIST = MEAN_DATA.map(function (d) { return { text: d[0], f: d[1], dom: MEAN_FIELDS[d[1]][0], score: d[2], core: d[3] === 1, exp: d[4], en: d[5], key: d[6], alias: d[7] || [] }; });
-/* 라이프치히·자카르타 기초어 100개도 뜻마다 예상 기원을 따로 배정함 (정복층 60 : 에냥어 37 : 포브르어 3, tools/assign_origin.py) */
+/* 라이프치히·자카르타 기초어 100개도 뜻마다 예상 기원을 따로 배정함 (에라뉴어 60 : 에냥어 37 : 포브르어 3, tools/assign_origin.py) */
 function originsOf(m) { return [m.exp]; }
 function suggestOf(m) { if (m.needId) return m.memo || "모아 둔 뜻"; return (m.core ? "기초 100 · " : "") + "예상 " + ORIGIN_NAME[m.exp]; }
 (function () { var sel = $("gDomain"); MEAN_FIELDS.forEach(function (fd, i) { if (!fd) return; var o = document.createElement("option"); o.value = String(i); o.textContent = fd[0]; sel.appendChild(o); }); })();
@@ -3104,7 +3104,7 @@ function formIssues(v, org) {
   if (blankForm(v)) return out;
   if (org === "bp") org = "b";
   var hasF = v.indexOf("%") >= 0, hasE = v.indexOf("·") >= 0, hasL = v.indexOf("&") >= 0;
-  var name = { a: "정복층 언어", b: "에냥어 차용", f: "포브르어", e: "에클레아어 신어" }[org] || "";
+  var name = { a: "에라뉴어", b: "에냥어 차용", f: "포브르어", e: "에클레아어 신어" }[org] || "";
   if (org === "f") {
     if (!hasF) out.push("포브르어 기원은 입력 앞에 %가 있어야 합니다");
     var r = v.replace(/[%@&\-|~=^'·\s]/g, "").toLowerCase();
@@ -3970,11 +3970,11 @@ if (ghToken()) needSync(true); else needPublicPull();
 if (typeof window !== "undefined") window.__eklea = { convert: convert, compileAll: compileAll, state: state };
 })();
 </script>
-<script src="fed.js?v=1.35.0"></script>
-<script src="fed-model.js?v=1.35.0"></script>
-<script src="fed-ui.js?v=1.35.0"></script>
-<script src="fed-lex.js?v=1.35.0"></script>
-<script src="fed-judge.js?v=1.35.0"></script>
+<script src="fed.js?v=1.35.1"></script>
+<script src="fed-model.js?v=1.35.1"></script>
+<script src="fed-ui.js?v=1.35.1"></script>
+<script src="fed-lex.js?v=1.35.1"></script>
+<script src="fed-judge.js?v=1.35.1"></script>
 <script>(function(){var t=window.FED&&FED.VERSION?FED.VERSION:null;Array.prototype.forEach.call(document.querySelectorAll(".fedVerTxt"),function(n){n.textContent=t||"?";});var e2=document.getElementById("fedVerT");if(e2)e2.textContent=t||"?";var e=document.getElementById("fedVer");if(e)e.textContent=window.FED?(FED.VERSION||"(fed.js 구버전: 강력 새로고침 필요)"):"(fed.js 로드 실패)";})();</script>
 
 </body></html>
