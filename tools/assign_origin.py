@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""data/meanings.tsv 의 '예상 기원'을 배정한다 (뜻마다 a/f/b/e/l 중 하나: a 에라뉴어 계승어, f 포브르어, b 에냥어, e 에클레아어 신어, l 학술 차용).
+"""data/meanings.tsv 의 '예상 기원'을 배정한다 (뜻마다 eragne 에라뉴어 계승어, fovre 포브르어, egnand 에냥어, compound 에클레아어 신어, learned 학술 차용 중 하나).
 
 신호(모두 이미 있는 자료): 분야별 기본 확률, WOLD 품사·차용 지수·연령 점수·단순성 점수, 한국어 뜻풀이 꼴.
 분야별 기본 확률에 신호 배율을 곱하고, 전체 목표 비율(단어장에 이미 있는 단어 포함)이 맞도록 열 방향으로 보정한 뒤
@@ -38,11 +38,11 @@ def tags(w):
     return t if isinstance(t, list) else [x.strip() for x in re.split("[,，]", t) if x.strip()]
 def origin_of(w):
     i, tg = w.get("input", ""), tags(w)
-    if "%" in i or "F 기원" in tg: return "f"
-    if "에냥어 기원" in tg or "B 기원" in tg: return "b"
-    if re.match(r"^@?&", i) or "학술 차용어" in tg: return "l"
-    if "·" in i or "후대 합성어" in tg: return "e"
-    return "a"
+    if "%" in i or "F 기원" in tg: return "fovre"
+    if "에냥어 기원" in tg or "B 기원" in tg: return "egnand"
+    if re.match(r"^@?&", i) or "학술 차용어" in tg: return "learned"
+    if "·" in i or "후대 합성어" in tg: return "compound"
+    return "eragne"
 ents = [(re.split(r"[,，/+·;]", re.sub(r"\([^)]*\)", " ", w.get("mean", ""))), w.get("mean", ""), origin_of(w)) for w in W]
 ents = [([x.strip() for x in t if x.strip()], m, o) for t, m, o in ents]
 def used_origin(t):
@@ -52,12 +52,13 @@ def used_origin(t):
         if key in toks and (not hint or hint in allm or (len(toks) == 1 and allm.strip() == key)):
             return o
     return None
-cur = {o: 0 for o in "afbel"}
+O = ("eragne", "fovre", "egnand", "compound", "learned")  # 기원 코드 (PRIOR 열 순서와 같음)
+cur = {o: 0 for o in O}
 for _, _, o in ents: cur[o] += 1
 
-O = "afbel"
+
 J = {o: i for i, o in enumerate(O)}
-# 분야별 기본 확률 [a f b e l] = [에라뉴어, 포브르어, 에냥어, 에클레아어 신어, 학술 차용].
+# 분야별 기본 확률 [eragne fovre egnand compound learned] = [에라뉴어, 포브르어, 에냥어, 에클레아어 신어, 학술 차용].
 # 인구 설정: 에라뉴인은 정복자로 들어온 소수 지배층이고 에냥어 화자가 약 8배 많은 다수 피지배층이다. 포브르어 화자는 에라뉴인보다 늦게 온 소수 난민이라 위신이 없다.
 #  - 제도·전쟁·법·종교·수량 같은 지배층 분야는 에라뉴어 중심이다.
 #  - 자연·동식물·몸·친족·음식·농사처럼 토착 주민의 일상과 지명에 닿는 분야는 에냥어 기층이 크다.
@@ -69,14 +70,14 @@ PRIOR = {"자연 세계": [.20, .03, .77, 0, 0], "친족": [.35, .03, .62, 0, 0]
  "인지": [.55, .03, .27, .14, .01], "말과 언어": [.50, .08, .37, .05, 0], "사회와 정치": [.75, .03, .12, .10, 0], "전쟁과 사냥": [.65, .05, .27, .03, 0],
  "법": [.80, 0, .05, .14, .01], "종교와 믿음": [.70, .03, .18, .08, .01], "현대 세계": [.08, .04, .08, .70, .10], "기능어": [1, 0, 0, 0, 0]}
 # 전체 목표: 에냥어 44.5, 에라뉴어 43, 포브르어 8, 신어(합성) 4.3, 학술 0.2 (%)
-TOT_T = {"a": .43, "f": .08, "b": .445, "e": .043, "l": .002}
+TOT_T = {"eragne": .43, "fovre": .08, "egnand": .445, "compound": .043, "learned": .002}
 # 기초 100 목표: 에라뉴어 60, 에냥어 37, 포브르어 3 (기초어는 차용이 적어 포브르어 몫이 가장 작다)
-BASIC_T = {"a": 60, "b": 37, "f": 3, "e": 0, "l": 0}
+BASIC_T = {"eragne": 60, "egnand": 37, "fovre": 3, "compound": 0, "learned": 0}
 
 N = len(rows)
 tot = len(W) + sum(1 for r in rows if used_origin(r[0]) is None)
 need = {o: round(TOT_T[o] * tot) - cur[o] for o in O}
-need["l"] = math.floor(TOT_T["l"] * tot) - cur["l"]  # 학술 차용은 상한(0.2% 이하)
+need["learned"] = math.floor(TOT_T["learned"] * tot) - cur["learned"]  # 학술 차용은 상한(0.2% 이하)
 
 def fl(x):
     try: return float(x)
@@ -100,16 +101,16 @@ def weights(r):
     dB = b - mean[(f, "WOLD 차용 지수")]
     ag = fl(r[col["연령 점수"]]); ag = mean[(f, "연령 점수")] if ag is None else ag
     sp = fl(r[col["단순성 점수"]]); sp = mean[(f, "단순성 점수")] if sp is None else sp
-    if r[0] not in L_ALLOWED: w[J["l"]] = 0.0
+    if r[0] not in L_ALLOWED: w[J["learned"]] = 0.0
     # 포브르어와 학술 차용은 차용되기 쉬운 뜻일수록 크게, 에냥어 기층은 품사(명사 중심)와 약하게만 차용 지수에 따른다
-    for o in "fl": w[J[o]] *= pm * math.exp(2.5 * dB)
-    w[J["b"]] *= pm * math.exp(1.0 * dB)
-    w[J["a"]] *= math.exp(-1.5 * dB) * (1.0 if pm == 1.0 else 1.0 + .3 * (1 - pm))
+    for o in ("fovre", "learned"): w[J[o]] *= pm * math.exp(2.5 * dB)
+    w[J["egnand"]] *= pm * math.exp(1.0 * dB)
+    w[J["eragne"]] *= math.exp(-1.5 * dB) * (1.0 if pm == 1.0 else 1.0 + .3 * (1 - pm))
     comp = 1.5 if (" " in r[0].split("(")[0].strip() or "(" in r[0]) else 1.0
-    w[J["e"]] *= comp * math.exp(3 * (mean[(f, "단순성 점수")] - sp) + 2 * (mean[(f, "연령 점수")] - ag))
+    w[J["compound"]] *= comp * math.exp(3 * (mean[(f, "단순성 점수")] - sp) + 2 * (mean[(f, "연령 점수")] - ag))
     return w
 def basic_weights(r):
-    w = weights(r); w[J["e"]] = 0.0; w[J["l"]] = 0.0
+    w = weights(r); w[J["compound"]] = 0.0; w[J["learned"]] = 0.0
     return w
 
 rnd = random.Random(args.seed)
@@ -157,7 +158,7 @@ fixed, basic, free = {}, [], []
 for i, r in enumerate(rows):
     u = used_origin(r[0])
     if u is not None: fixed[i] = u
-    elif r[0] in NUMERAL: fixed[i] = "a"
+    elif r[0] in NUMERAL: fixed[i] = "eragne"
     elif r[col["기초 100 순위"]]: basic.append(i)
     else: free.append(i)
 core = [i for i, r in enumerate(rows) if r[col["기초 100 순위"]]]
@@ -165,16 +166,16 @@ bneed = {o: BASIC_T[o] * len(core) // 100 for o in O}
 for i in core:
     if i in fixed: bneed[fixed[i]] -= 1
 bneed = {o: max(0, v) for o, v in bneed.items()}
-bneed["a"] += len(basic) - sum(bneed.values())  # 합이 뽑을 뜻 수와 같도록 에라뉴어가 받음
+bneed["eragne"] += len(basic) - sum(bneed.values())  # 합이 뽑을 뜻 수와 같도록 에라뉴어가 받음
 pick_b = assign(basic, bneed, basic_weights)
 newfix = [fixed[i] for i in fixed if used_origin(rows[i][0]) is None]
 for o in O: need[o] -= newfix.count(o) + sum(1 for i in pick_b if pick_b[i] == o)
-need["a"] = len(free) - sum(need[o] for o in O if o != "a")  # 합이 뽑을 뜻 수와 같도록 에라뉴어가 받음
+need["eragne"] = len(free) - sum(need[o] for o in O if o != "eragne")  # 합이 뽑을 뜻 수와 같도록 에라뉴어가 받음
 pick = assign(free, need, weights)
 exp = dict(fixed); exp.update(pick_b); exp.update(pick)
 
 # 3. 저장 (제안 출처 열은 예상 기원으로 바꿈)
-NAME = {"a": "에라뉴어", "f": "포브르어", "b": "에냥어", "e": "에클레아어 신어", "l": "학술 차용"}
+NAME = {"eragne": "에라뉴어", "fovre": "포브르어", "egnand": "에냥어", "compound": "에클레아어 신어", "learned": "학술 차용"}
 if "제안 출처" in col:
     k = col["제안 출처"]; hd[k] = "예상 기원"
     for i, r in enumerate(rows): r[k] = NAME[exp[i]]
