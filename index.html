@@ -771,6 +771,7 @@ qeri</textarea>
           <span><code>~</code> 에클라이아어 단계 합성어</span>
           <span><code>$</code> 에냥포브르조어 어근 (<code>$katu</code>는 에냥어 경로, <code>$%katu</code>는 포브르어 경로로 에클라이아어형을 유추. 음절 구분은 <code>_</code>. 기호는 조어 변환기 탭 참고)</span>
           <span><code>·</code> 에클레아어 단계 합성어 (에클레아어 형태로 새로 만든 구: <code>le-·@kiset</code> → l'Ègnand)</span>
+          <span><code>#</code> 에클레아어 단계 형성어 직접 입력 (줄임말처럼 에클라이아어 입력으로 나타낼 수 없는 단어. 단어 맨 앞에 붙이고 내부형으로 적음: <code>#lédéch</code> → Lêdêch)</span>
         </div>
       </section>
 
@@ -873,7 +874,7 @@ qeri</textarea>
     <button type="button" data-go="cond">생성 조건</button>
     <button type="button" data-go="find">발음 검색</button>
   </div>
-<script src="pef.js?v=1.35.3"></script>
+<script src="pef.js?v=1.36.0"></script>
 <script>
 (function () {
 "use strict";
@@ -1719,6 +1720,13 @@ function scriptOf(part, trace, clitic) {
     return runSet(b, compiled.rf, trace);
   } catch (e) { return "?"; }
 }
+/* #형태(에클레아어 단계 직접 입력)의 문자형: 내부형 표시(11단계)를 되돌린 뒤 문자형 규칙의 글자 대응만 적용 */
+function scriptOfForm(form, trace) {
+  try {
+    var b = form.replace(/ch/g, "ʃ").replace(/r/g, "ʁ").replace(/ɛ̃/g, "ẽ").replace(/ɔ̃/g, "õ").replace(/ɑ̃/g, "ã").replace(/œ̃/g, "ỹ").replace(/œ́/g, "ǿ");
+    return runSet(b, compiled.rf, trace);
+  } catch (e) { return "?"; }
+}
 function compileAll() { compiled = compileFrom(state); }
 /* 다른 규칙 묶음으로 잠시 변환 (변경 비교용) */
 function withCompiled(c, fn) { var keep = compiled; compiled = c; try { return fn(); } finally { compiled = keep; } }
@@ -1881,6 +1889,16 @@ function convert(text) {
     if (!it.word) return;
     it.t1 = []; it.t0 = []; it.t2 = []; it.t3 = [];
     var R1 = it.clitic ? compiled.r1c : compiled.r1;
+    /* #형태: 에클레아어 단계에서 생긴 형태(줄임말 등)를 내부형으로 직접 입력. 에클라이아어 규칙(내부형 규칙)을 거치지 않고 철자·발음만 계산 */
+    var dm = /^#(.+)$/.exec(it.raw);
+    if (dm) {
+      it.direct = true;
+      it.input = it.raw.toLowerCase();
+      it.form = dm[1].toLowerCase();
+      it.script = scriptOfForm(it.form, it.t0);
+      it.spell = capitalize(runSet(it.form, compiled.r2, it.t2), dm[1]);
+      return;
+    }
     /* $어근: 에냥포브르조어 어근에서 에클라이아어 입력을 유추. $어근은 에냥어 경로, $%어근은 포브르어 경로 */
     var pefM = /^\$(%?)(.+)$/.exec(it.raw);
     if (pefM && window.PEF) {
@@ -2379,7 +2397,7 @@ function originOfWord(w) {
   if (/%/.test(inp) || tg.indexOf("F 기원") >= 0) return "fovre";
   if (tg.indexOf("에냥어 기원") >= 0 || tg.indexOf("B 기원") >= 0) return "egnand";
   if (/^[@]?&/.test(inp) || tg.indexOf("학술 차용어") >= 0) return "learned";
-  if (/·/.test(inp) || tg.indexOf("후대 합성어") >= 0) return "compound";
+  if (/·/.test(inp) || /^#/.test(inp) || tg.indexOf("후대 합성어") >= 0) return "compound";
   return "eragne";
 }
 function statWords() {
@@ -3975,11 +3993,11 @@ if (ghToken()) needSync(true); else needPublicPull();
 if (typeof window !== "undefined") window.__eklea = { convert: convert, compileAll: compileAll, state: state };
 })();
 </script>
-<script src="fed.js?v=1.35.3"></script>
-<script src="fed-model.js?v=1.35.3"></script>
-<script src="fed-ui.js?v=1.35.3"></script>
-<script src="fed-lex.js?v=1.35.3"></script>
-<script src="fed-judge.js?v=1.35.3"></script>
+<script src="fed.js?v=1.36.0"></script>
+<script src="fed-model.js?v=1.36.0"></script>
+<script src="fed-ui.js?v=1.36.0"></script>
+<script src="fed-lex.js?v=1.36.0"></script>
+<script src="fed-judge.js?v=1.36.0"></script>
 <script>(function(){var t=window.FED&&FED.VERSION?FED.VERSION:null;Array.prototype.forEach.call(document.querySelectorAll(".fedVerTxt"),function(n){n.textContent=t||"?";});var e2=document.getElementById("fedVerT");if(e2)e2.textContent=t||"?";var e=document.getElementById("fedVer");if(e)e.textContent=window.FED?(FED.VERSION||"(fed.js 구버전: 강력 새로고침 필요)"):"(fed.js 로드 실패)";})();</script>
 
 </body></html>
