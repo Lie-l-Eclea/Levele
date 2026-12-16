@@ -874,7 +874,7 @@ qeri</textarea>
     <button type="button" data-go="cond">생성 조건</button>
     <button type="button" data-go="find">발음 검색</button>
   </div>
-<script src="pef.js?v=1.36.0"></script>
+<script src="pef.js?v=1.36.1"></script>
 <script>
 (function () {
 "use strict";
@@ -1036,18 +1036,11 @@ r1: [
 "; 약화 비음 ɯ(ɚ)는 융합 전에 ỹ로 (õ+ɚ가 융합표를 빠져나가 비모음이 연달아 남던 문제)",
 "ɚ/ỹ/_",
 "[aeoiuyœĩũ]²/[áéóíúýœĩũ]/_",
-"ãĩ/ẽ/_",
-"[ãẽ]ẽ/ẽ/_",
-"ẽã/ẽ/_",
-"ã[õũ]/õ/_",
+"; 비모음 연속: õ는 뒤의 ã·ẽ·ĩ와 융합하고, 고모음은 활음이 되며, 그 밖에는 앞 비모음이 탈락 (@tuka: dunan → duan)",
 "õã/õ/_",
-"õũ/õ/_",
-"õõ/õ/_",
-"ãỹ/ỹ/_",
-"ẽ[õũ]/ỹ/_",
 "õ[ẽĩ]/ỹ/_",
-"[ẽõ]ỹ/ỹ/_",
-"ãã/ã/_",
+"[ĩũỹ]/[jwɥ]/_N",
+"N//_N ↻",
 "ĩ/ẽ/_",
 "ũ/õ/_",
 "; 모음 융합 뒤에도 m·n 앞 비모음은 탈비음화",
@@ -1229,6 +1222,8 @@ rf: [
 r2: [
 "; 0. 내부형의 ch를 한 글자로",
 "ch/ʃ/_",
+"; 장애음 장자음은 한 글자로. ss·ll·rr·mm·nn은 그대로 둠 (attère → atère)",
+"[ptkbdgfvzʃʒ]²/[ptkbdgfvzʃʒ]/_",
 "; 1. 어말 ə, 닫힌 음절, 모음 연속 u, 장자음",
 "ə/ɘ/K_#",
 "e/è/_K(K)ɘ",
@@ -1361,6 +1356,11 @@ r3: [
 "j//V(T)[ptk]s_#",
 "j//V(T)C²_#",
 "j/i/C_#",
+"; 장애음 장자음은 단자음으로 (공명음 ll·mm·nn·ʁʁ는 유지)",
+"[ptkbdgfvszʃʒ]²/[ptkbdgfvszʃʒ]/_",
+"; 중모음의 이음: 끝 음절이 자음으로 닫히면 ɛ·ɔ, 열린 끝 음절의 œ는 ø. 음소는 e·o·œ 셋 그대로",
+"[eo]/[ɛɔ]/_C(C)(C)(C)(‿)#",
+"œ/ø/_(‿)#",
 ].join("\n")
 };
 
@@ -1868,6 +1868,9 @@ function elidesBefore(p, rest) {
 }
 /* 축약형에 모음이 남는 표지(kal, ir, ar 등)는 자음 앞이든 모음 앞이든 표기에서 아포스트로피로 붙임(ar'rip) */
 function keepsVowel(s) { return A_VOWEL.test(s); }
+/* 약화된 접어: 모음이 ə로 약화해 [lə tə ə], 표기는 부호 없는 e (le te e) */
+var WEAK_CLITICS = ["le", "te", "e"];
+function weakClitic(it) { return !!it.clitic && WEAK_CLITICS.indexOf(it.input) >= 0; }
 function convert(text) {
   var lines = text.normalize("NFC").replace(/’/g, "'").split("\n").filter(function (l) { return l.trim().charAt(0) !== ";"; });
   var src = lines.join("\n");
@@ -1937,6 +1940,7 @@ function convert(text) {
       if (plain.length > restPlain.length && plain.slice(-restPlain.length) === restPlain) sp0 = plain.slice(0, plain.length - restPlain.length) + "'" + rest;
     });
     var capRaw = it.pef ? it.raw.toLowerCase() : it.raw;   /* 조어 기호의 대문자(A T 등)는 고유명사 표시가 아님 */
+    if (weakClitic(it)) sp0 = sp0.replace(/é$/, "e");
     it.spell = capitalizeParts(capitalize(sp0, capRaw), capRaw);
   });
   items.forEach(function (it, i) {
@@ -1948,6 +1952,10 @@ function convert(text) {
     it.ipa = placeStress(runSet(start, compiled.r3, it.t3));
     it.ipaCite = liaison ? placeStress(runSet(markStress(it.form), compiled.r3)) : it.ipa;
     if (it.clitic) { it.ipa = it.ipa.replace(/ˈ/g, ""); it.ipaCite = it.ipaCite.replace(/ˈ/g, ""); }
+    if (weakClitic(it)) {
+      it.ipa = it.ipa.replace(/e(?=‿?$)/, "ə"); it.ipaCite = it.ipaCite.replace(/e$/, "ə");
+      it.t3.push({ rule: "약화된 접어 e → ə", out: it.ipaCite });
+    }
     it.ko = toHangul(it.ipaCite);
   });
   var main = "", form = "", script = "", ipa = "", ko = "";
@@ -1957,7 +1965,10 @@ function convert(text) {
       var sp = it.spell;
       var nx = items[i + 2];
       if (it.clitic && nx && nx.word && VOWEL_START.test(nx.form) && /ə$/.test(it.form) && /e$/.test(sp)) { sp = sp.slice(0, -1) + "'"; it.elided = true; }
-      main += sp; form += it.form; script += it.script; ipa += it.ipa; ko += it.ko;
+      /* 접어 a는 a로 끝나는 말 뒤에서 그 a와 합쳐짐 (va a vé → [va ve]). 표기는 그대로 */
+      if (it.clitic && it.input === "a" && /a‿$/.test(ipa)) ipa = ipa.slice(0, -1) + (it.liaison ? "‿" : "");
+      else ipa += it.ipa;
+      main += sp; form += it.form; script += it.script; ko += it.ko;
     }
     else {
       if (it.joiner && prevIt && prevIt.elided) { main += it.raw; form += it.raw; script += it.raw; ko += it.raw; return; }  /* 축약된 접어도 ' 뒤에 띄어 씀 (ir' arèt) */
@@ -3993,11 +4004,11 @@ if (ghToken()) needSync(true); else needPublicPull();
 if (typeof window !== "undefined") window.__eklea = { convert: convert, compileAll: compileAll, state: state };
 })();
 </script>
-<script src="fed.js?v=1.36.0"></script>
-<script src="fed-model.js?v=1.36.0"></script>
-<script src="fed-ui.js?v=1.36.0"></script>
-<script src="fed-lex.js?v=1.36.0"></script>
-<script src="fed-judge.js?v=1.36.0"></script>
+<script src="fed.js?v=1.36.1"></script>
+<script src="fed-model.js?v=1.36.1"></script>
+<script src="fed-ui.js?v=1.36.1"></script>
+<script src="fed-lex.js?v=1.36.1"></script>
+<script src="fed-judge.js?v=1.36.1"></script>
 <script>(function(){var t=window.FED&&FED.VERSION?FED.VERSION:null;Array.prototype.forEach.call(document.querySelectorAll(".fedVerTxt"),function(n){n.textContent=t||"?";});var e2=document.getElementById("fedVerT");if(e2)e2.textContent=t||"?";var e=document.getElementById("fedVer");if(e)e.textContent=window.FED?(FED.VERSION||"(fed.js 구버전: 강력 새로고침 필요)"):"(fed.js 로드 실패)";})();</script>
 
 </body></html>
