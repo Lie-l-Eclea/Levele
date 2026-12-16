@@ -760,6 +760,7 @@ qeri</textarea>
         </div>
         <textarea id="input" spellcheck="false" aria-label="에클라이아어 입력"></textarea>
         <div class="legend">
+          <span><code>/</code> 운율 경계 (연음 차단)</span>
           <span><code>@</code> 비음형 시작 위치</span>
           <span><code>%</code> 포브르어 단어</span>
           <span><code>&amp;</code> 학술 차용어</span>
@@ -1774,7 +1775,7 @@ function soundGroups(words) {
   return res;
 }
 
-var PUNCT = "\\s.,;:?!\"«»“”()\\[\\]…¡¿—–";
+var PUNCT = "/\\s.,;:?!\"«»“”()\\[\\]…¡¿—–";
 var TOKEN_RE = new RegExp("[^" + PUNCT + "]+|[" + PUNCT + "]+", "gu");
 
 function capitalize(out, raw) {
@@ -1886,6 +1887,7 @@ function shortenEnding(it) {
 function pluralDet(it, next, after) {
   if (it.input !== "tiek" || it.clitic || !next || next.word || !/^[ \t]+$/.test(next.raw) || !after || !after.word) return;
   var v = VOWEL_START.test(after.form);
+  it.koPrefix = v;
   it.form = v ? "ch" : "che";
   it.spell = capitalize(v ? "ch'" : "ché", it.raw);
   it.t1.push({ rule: v ? "복수 한정사: 모음 앞 ch'" : "복수 한정사: k 탈락", out: it.form });
@@ -1990,12 +1992,20 @@ function convert(text) {
       /* 접어 a는 a로 끝나는 말 뒤에서 그 a와 합쳐짐 (va a vé → [va ve]). 표기는 그대로 */
       if (it.clitic && it.input === "a" && /a‿$/.test(ipa)) ipa = ipa.slice(0, -1) + (it.liaison ? "‿" : "");
       else ipa += it.ipa;
-      main += sp; form += it.form; script += it.script; ko += it.ko;
+      main += sp; form += it.form; script += it.script;
+      var prefix = items[i - 2];
+      if (!it.koPrefix) ko += prefix && prefix.koPrefix ? toHangul(prefix.ipa + it.ipaCite) : it.ko;
     }
     else {
       if (it.joiner && prevIt && prevIt.elided) { main += it.raw; form += it.raw; script += it.raw; ko += it.raw; return; }  /* 축약된 접어도 ' 뒤에 띄어 씀 (ir' arèt) */
-      main += it.raw; form += it.raw; script += it.raw; ko += it.raw;
       var prev = items[i - 1];
+      var sep = it.raw.replace(/[ \t]*\/[ \t]*/g, " ");
+      main += sep; form += sep; script += sep;
+      if (!prev || !prev.koPrefix) ko += sep;
+      if (it.raw.indexOf("/") !== -1) {
+        ipa += it.raw.replace(/[ \t]*\/[ \t]*/g, " | ");
+        return;
+      }
       ipa += (prev && prev.liaison) ? "" : it.raw;
     }
   });
