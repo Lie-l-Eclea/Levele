@@ -142,6 +142,10 @@ details > summary:hover::before { background: var(--accent-soft); }
 .lex-row span { min-width: 0; overflow-wrap: anywhere; }
 .lex-row .hw, .lex-row .sp { font-family: var(--font-lang); font-size: 1.05rem; }
 .lex-row .ip { font-family: var(--font-lang); color: var(--accent); }
+/* 자동 생성 단어: 사람이 확인하기 전의 자리 채움이라 흐리게 */
+.lex-row.auto > button, .lex-row.auto .hw, .lex-row.auto .sp, .lex-row.auto .mn, .lex-row.auto .ip { color: var(--muted); }
+.lex-row.auto > button { opacity: .7; }
+.gen-all { margin: 4px 0 8px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .lex-row .mn { color: var(--fg); }
 .badge { display: inline-block; font-family: var(--font-ui); font-size: 0.68rem; font-weight: 700; border-radius: 999px; padding: 0 7px; margin-left: 6px; vertical-align: 2px; background: var(--err-soft); color: var(--err); }
 .badge.soft { background: var(--accent-soft); color: var(--accent); }
@@ -630,6 +634,7 @@ qeri</textarea>
           <button type="button" class="primary" data-n="1">1개</button><button type="button" class="primary" data-n="3">3개</button><button type="button" class="primary" data-n="10">10개</button><button type="button" class="primary" data-n="30">30개</button><button type="button" class="primary" data-n="100">100개</button><button type="button" class="primary" data-n="300">300개</button>
         </span>
       </div>
+      <div class="gen-all"><button type="button" id="gAll" title="단어장에 아직 없는 뜻마다 뜻 목록에 배당된 예상 기원(에라뉴어·에냥어·포브르어·신어)의 어근으로 단어를 하나씩 만들어 단어장에 넣습니다. 뜻 분야를 고르면 그 분야만, 위의 발음 거르기 설정을 따릅니다">남은 뜻 전체 자동 생성 (예상 기원대로)</button><span class="hint">넣은 단어에는 "자동 생성" 태그가 붙고 단어장에서 회색으로 보입니다.</span></div>
       <p class="hint" id="gHint"></p>
       <p class="status" id="gStatus"></p>
       <div class="gen-find" id="gFind" hidden>
@@ -875,7 +880,7 @@ qeri</textarea>
     <button type="button" data-go="cond">생성 조건</button>
     <button type="button" data-go="find">발음 검색</button>
   </div>
-<script src="pef.js?v=1.36.4"></script>
+<script src="pef.js?v=1.37.0"></script>
 <script>
 (function () {
 "use strict";
@@ -2161,6 +2166,9 @@ var STORE_VIEW = "eklea-converter-view-v1";
 var lex = { status: "loading", words: [], col: null, editing: null, filter: "all", err: "" };
 var lexCache = {};
 var FOSSIL = "비음형 화석";
+/* 자동 생성 태그: 사람이 고르지 않고 생성기가 넣은 단어. 단어장에서 회색으로 보이고, 같은 뜻을 사람이 단어장에 넣으면 그 단어로 바뀜 */
+var AUTO_TAG = "자동 생성";
+function isAuto(w) { return tagsOf(w).indexOf(AUTO_TAG) >= 0; }
 /* 조어 어근 유형: egnand 에냥어 어근, fovre 포브르어 어근, tbd 에냥어·포브르어 기원인데 어근이 없음, none 어근 없음 */
 function rootType(w) {
   var isFovre = /^%/.test(w.input || "") || tagsOf(w).indexOf("F 기원") >= 0;
@@ -2243,7 +2251,7 @@ function renderLex() {
 
   var frag = document.createDocumentFragment();
   shown.forEach(function (x) {
-    var row = document.createElement("div"); row.className = "lex-row";
+    var row = document.createElement("div"); row.className = "lex-row" + (isAuto(x.w) ? " auto" : "");
     var b = document.createElement("button"); b.type = "button";
     var hw = document.createElement("span"); hw.className = "hw"; hw.textContent = x.w.head || "(형태 없음)";
     if (tagsOf(x.w).indexOf(FOSSIL) >= 0) { var sf = document.createElement("span"); sf.className = "badge fossil"; sf.textContent = "비음형"; hw.appendChild(sf); }
@@ -2905,6 +2913,7 @@ function hardForm(ipa) {
 function genPool() {
   return lex.words.filter(function (w) {
     var i = (w.input || "").trim();
+    if (isAuto(w)) return false; /* 자동 생성 단어는 합성 재료로 쓰지 않음 */
     /* 일반 어휘만: 고유명사, 대명사, 문법 표지, 옛 합성어는 뺌 */
     var tg = tagsOf(w).join(" ");
     return /^[@%&]?[a-zəɯy|']+$/u.test(i) && !/^\d/.test(w.mean || "") && i.replace(/[@%&|']/g, "").length >= 2 && i.length <= 9 &&
@@ -3089,7 +3098,7 @@ function guessCon(mean) {
 }
 function conLabel(k) { for (var i = 0; i < MEAN_LIST.length; i++) if (MEAN_LIST[i].key === k) return MEAN_LIST[i].text; return k; }
 function pickMeanings(n, exclTexts) {
-  var dom = $("gDomain").value, used = coverTest(), ex = {};
+  var dom = $("gDomain").value, used = coverTest(lex.words.filter(function (w) { return !isAuto(w); })), ex = {};
   exclTexts.forEach(function (t) { ex[t] = true; });
   var org = $("gOrigin").value; if (org === "egnand-person") org = "egnand";
   var fit = $("gFit").checked;
@@ -3124,7 +3133,7 @@ function linkPair(itemId, wordId) {
   var it = findItem(itemId), wi = findPool(wordId);
   if (!it || wi < 0) return;
   if (it.word) pair.pool.push(it.word);
-  it.word = pair.pool.splice(wi, 1)[0]; it.manual = it.word.input;
+  it.word = pair.pool.splice(wi, 1)[0]; it.manual = it.word.input; it.auto = false;
   /* 다음 빈 뜻으로 선택을 옮겨, 단어만 차례로 누르면 이어지게 함 */
   var idx = pair.items.indexOf(it), next = null;
   for (var k = 1; k <= pair.items.length; k++) { var c = pair.items[(idx + k) % pair.items.length]; if (!c.word && !hasForm(c)) { next = c; break; } }
@@ -3163,7 +3172,7 @@ function unlinkAll() {
   $("gStatus").textContent = back.length + "개의 이음을 풀었습니다. 직접 입력한 형태는 그대로입니다.";
   renderPair();
 }
-function unlink(it) { if (it.word) { pair.pool.unshift(it.word); if ((it.manual || "").trim() === it.word.input) it.manual = pair.prefix; it.word = null; } }
+function unlink(it) { it.auto = false; if (it.word) { pair.pool.unshift(it.word); if ((it.manual || "").trim() === it.word.input) it.manual = pair.prefix; it.word = null; } }
 /* 입력한 형태가 고른 기원에서 나올 수 있는 구조인지 살핌. 막지는 않고 이유만 돌려줌 */
 function formIssues(v, org) {
   v = (v || "").trim(); var out = [];
@@ -3226,7 +3235,7 @@ function renderPair() {
     if (!cands.length || !free.length) { $("gStatus").textContent = !free.length ? "비어 있는 뜻이 없습니다." : "이을 수 있는 후보가 없습니다."; return; }
     pushHist();
     var used = [];
-    free.forEach(function (it) { if (cands.length) { var w = cands.shift(); it.word = w; it.manual = w.input; used.push(w); } });
+    free.forEach(function (it) { if (cands.length) { var w = cands.shift(); it.word = w; it.manual = w.input; it.auto = true; used.push(w); } });
     pair.pool = pair.pool.filter(function (w) { return used.indexOf(w) < 0; });
     pair.sel = null; renderPair();
   }));
@@ -3381,7 +3390,9 @@ function addPairs() {
     if (org === "fovre" || /^%/.test(inp)) tags.push("F 기원");
     if (org === "egnand" || org === "egnand-person") tags.push("에냥어 기원");
     var note = same && it.word.native ? "원형 " + it.word.native : same && it.word.meaning ? "구성: " + it.word.meaning : "";
+    if (same && it.auto) tags.push(AUTO_TAG);
     var me = meanEntry(it.mean);
+    if (me && !(same && it.auto)) replaceAuto(me.key);
     var data = { head: inp.replace(/^[@%&]+/, ""), mean: it.mean, input: inp, note: note, tags: tags, con: me ? [me.key] : [], n: maxN + 1 + i };
     return lex.col.doc().set(data);
   });
@@ -3394,6 +3405,103 @@ function addPairs() {
     renderPair();
   }, function () { $("gStatus").textContent = "단어장에 추가하지 못했습니다."; });
 }
+/* 사람이 고른 단어가 들어오면 같은 개념의 자동 생성 단어는 뺌 */
+function replaceAuto(key) {
+  var before = lex.words.length;
+  lex.words = lex.words.filter(function (w) { return !(isAuto(w) && Array.isArray(w.con) && w.con.indexOf(key) >= 0); });
+  return before - lex.words.length;
+}
+/* 에냥-포브르 조어 무작위 어근 (tools/pef3.py와 같은 분포). 점으로 음절을 나눈 문자열 */
+var PEF_ON = [["p",1.2],["t",1.8],["k",1.3],["q",.5],["P",.4],["T",.5],["K",.4],["b",.8],["d",1.2],["g",.5],["s",2],["S",.5],["x",.6],["h",.5],["z",.5],["c",.4],["f",.5],["v",.4],["m",1],["n",1.6],["l",1],["r",1.6],["w",.5],["j",.5],["",.3]];
+var PEF_NU = [["a",3],["e",3],["i",3],["o",3],["u",2],["ə",1.5],["A",.5],["E",.4],["I",.4],["O",.4],["U",.3],["ɛ",.8],["ɔ",.8],["y",.5],["ø",.4]];
+var PEF_CO = [["",.7],["n",.07],["m",.04],["N",.02],["l",.06],["r",.07],["s",.03],["x",.01],["h",.03]];
+function genPef() {
+  var n = pickW([[1, 1.5], [2, 6], [3, 3.5]]), syl = [], i;
+  for (i = 0; i < n; i++) {
+    var on = pickW(PEF_ON);
+    if (i === 0 && /^[ptkbdg]$/.test(on) && Math.random() < .1) on += Math.random() < .5 ? "l" : "r";
+    if (i > 0 && on === "" && Math.random() < .5) on = pickW(PEF_ON.filter(function (x) { return x[0]; }));
+    var nu = pickW(PEF_NU); if (i > 0 && /[AEIOU]/.test(nu)) nu = nu.toLowerCase();
+    syl.push({ on: on, nu: nu, co: pickW(PEF_CO) });
+  }
+  for (i = 0; i < syl.length - 1; i++) {
+    var nx = syl[i + 1].on, c = syl[i].co;
+    if (c && "mnN".indexOf(c) >= 0) { if ({ m: "pbP", n: "tdT", N: "kgKq" }[c].indexOf(nx) < 0 || !nx) syl[i].co = ""; }
+    else if (c && (nx === "" || nx === c)) syl[i].co = "";
+  }
+  return syl.map(function (x) { return x.on + x.nu + x.co; }).join(".");
+}
+/* 뜻 하나에 그 뜻의 예상 기원으로 단어 하나를 만듦. 못 만들면 null */
+function autoWordFor(m, chk) {
+  var org = m.exp, pool = org === "compound" ? chk.pool : null;
+  for (var t = 0; t < 400; t++) {
+    var c = null;
+    if (org === "eragne" || org === "learned") { var r = genA(sylCount(0)); if (r) c = { input: (org === "learned" ? "&" : "") + r }; }
+    else if (org === "compound") { if (pool.length > 1) { var e = genE(pool); if (e) c = { input: e.input, note: "구성: " + e.meaning }; } }
+    else if (org === "egnand" || org === "fovre") {
+      var p = genPef(), d = window.PEF && window.PEF.derive(p);
+      if (d) {
+        if (org === "egnand") { if (aLegal(d.eklaia)) c = { input: d.eklaia, pef: d.pef }; }
+        else if (d.fovre && d.fovre.length > 2) c = { input: d.fovre, pef: d.pef };
+      }
+    }
+    if (!c || chk.heads[c.input.toLowerCase()]) continue;
+    var out; try { out = convert(c.input); } catch (er) { continue; }
+    var ipa = out.ipa.trim().replace(/‿/g, ""), sp = out.main.trim();
+    if (!sp || !ipa) continue;
+    if (chk.noHard && hardForm(ipa)) continue;
+    var hk = homoKey(ipa); if (chk.keys[hk]) continue;
+    if (chk.noNear) {
+      var me = ipaSegs(ipa), L = me.length, near = false;
+      [L - 1, L, L + 1].forEach(function (q) { (chk.byLen[q] || []).forEach(function (o) { if (!near && (L >= 3 || q >= 3) && nearOne(me, o)) near = true; }); });
+      if (near) continue;
+    }
+    chk.heads[c.input.toLowerCase()] = true; chk.keys[hk] = true;
+    (chk.byLen[ipaSegs(ipa).length] = chk.byLen[ipaSegs(ipa).length] || []).push(ipaSegs(ipa));
+    return c;
+  }
+  return null;
+}
+var autoRunning = false;
+function runAutoAll() {
+  if (autoRunning) return;
+  if (lex.status !== "ready") { $("gStatus").textContent = "단어장을 불러온 뒤 쓸 수 있습니다."; return; }
+  var dom = $("gDomain").value, used = coverTest();
+  var todo = MEAN_LIST.filter(function (m) { return (!dom || String(m.f) === dom) && !used(m.text); });
+  if (!todo.length) { $("gStatus").textContent = "단어장에 없는 뜻이 없습니다."; return; }
+  var cnt = {}; todo.forEach(function (m) { cnt[m.exp] = (cnt[m.exp] || 0) + 1; });
+  var summ = Object.keys(cnt).map(function (k) { return ORIGIN_NAME[k] + " " + cnt[k]; }).join(", ");
+  if (!confirm("단어장에 없는 뜻 " + todo.length + "개(" + summ + ")에 단어를 하나씩 만들어 넣습니다. 넣은 단어에는 \"" + AUTO_TAG + "\" 태그가 붙습니다. 진행할까요?")) return;
+  autoRunning = true; $("gAll").disabled = true;
+  var chk = { keys: {}, byLen: {}, heads: {}, pool: genPool(), noHard: $("gHard").checked, noNear: $("gNear").checked };
+  lex.words.forEach(function (w) {
+    chk.heads[(w.input || "").toLowerCase()] = true;
+    var o = convOne(w.input), hk = homoKey(o.ipa), sg = ipaSegs(o.ipa);
+    if (hk) chk.keys[hk] = true; if (sg.length) (chk.byLen[sg.length] = chk.byLen[sg.length] || []).push(sg);
+  });
+  var maxN = lex.words.reduce(function (m, w) { return Math.max(m, w.n || 0); }, 0), made = [], miss = [], i = 0;
+  function step() {
+    var tEnd = Date.now() + 40;
+    while (i < todo.length && Date.now() < tEnd) {
+      var m = todo[i++], c = autoWordFor(m, chk);
+      if (!c) { miss.push(m.text); continue; }
+      var tags = [AUTO_TAG];
+      if (m.exp === "egnand") tags.push("에냥어 기원");
+      if (m.exp === "fovre") tags.push("F 기원");
+      if (m.exp === "compound") tags.push("후대 합성어");
+      if (m.exp === "learned") tags.push("학술 차용어");
+      var w = { head: c.input.replace(/^[@%&]+/, ""), mean: m.text, input: c.input, note: c.note || "", tags: tags, con: [m.key], n: maxN + 1 + made.length, id: newId() + made.length };
+      if (c.pef) w.pef = c.pef;
+      made.push(w);
+    }
+    if (i < todo.length) { $("gStatus").textContent = "자동 생성 중… " + i + "/" + todo.length; setTimeout(step, 0); return; }
+    lex.words = lex.words.concat(made); lexRefresh();
+    autoRunning = false; $("gAll").disabled = false;
+    $("gStatus").textContent = made.length + "개를 자동 생성해 단어장에 넣었습니다." + (miss.length ? " 조건에 맞는 형태를 찾지 못한 뜻 " + miss.length + "개: " + miss.slice(0, 10).join(", ") + (miss.length > 10 ? " 외" : "") : "");
+  }
+  step();
+}
+$("gAll").addEventListener("click", runAutoAll);
 function genHint() {
   var o = $("gOrigin").value;
   $("gHint").textContent = GEN_HINTS[o];
@@ -4036,11 +4144,11 @@ if (ghToken()) needSync(true); else needPublicPull();
 if (typeof window !== "undefined") window.__eklea = { convert: convert, compileAll: compileAll, state: state };
 })();
 </script>
-<script src="fed.js?v=1.36.4"></script>
-<script src="fed-model.js?v=1.36.4"></script>
-<script src="fed-ui.js?v=1.36.4"></script>
-<script src="fed-lex.js?v=1.36.4"></script>
-<script src="fed-judge.js?v=1.36.4"></script>
+<script src="fed.js?v=1.37.0"></script>
+<script src="fed-model.js?v=1.37.0"></script>
+<script src="fed-ui.js?v=1.37.0"></script>
+<script src="fed-lex.js?v=1.37.0"></script>
+<script src="fed-judge.js?v=1.37.0"></script>
 <script>(function(){var t=window.FED&&FED.VERSION?FED.VERSION:null;Array.prototype.forEach.call(document.querySelectorAll(".fedVerTxt"),function(n){n.textContent=t||"?";});var e2=document.getElementById("fedVerT");if(e2)e2.textContent=t||"?";var e=document.getElementById("fedVer");if(e)e.textContent=window.FED?(FED.VERSION||"(fed.js 구버전: 강력 새로고침 필요)"):"(fed.js 로드 실패)";})();</script>
 
 </body></html>
