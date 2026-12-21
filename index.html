@@ -634,7 +634,7 @@ qeri</textarea>
           <button type="button" class="primary" data-n="1">1개</button><button type="button" class="primary" data-n="3">3개</button><button type="button" class="primary" data-n="10">10개</button><button type="button" class="primary" data-n="30">30개</button><button type="button" class="primary" data-n="100">100개</button><button type="button" class="primary" data-n="300">300개</button>
         </span>
       </div>
-      <div class="gen-all"><button type="button" id="gAll" title="단어장에 아직 없는 뜻마다 뜻 목록에 배당된 예상 기원(에라뉴어·에냥어·포브르어·신어)의 어근으로 단어를 하나씩 만들어 단어장에 넣습니다. 뜻 분야를 고르면 그 분야만, 위의 발음 거르기 설정을 따릅니다">남은 뜻 전체 자동 생성 (예상 기원대로)</button><span class="hint">넣은 단어에는 "자동 생성" 태그가 붙고 단어장에서 회색으로 보입니다.</span></div>
+      <div class="gen-all"><button type="button" id="gAll" title="단어장에 아직 없는 뜻마다 뜻 목록에 배당된 예상 기원(에라뉴어·에냥어·포브르어·학술 차용)의 어근으로 단어를 하나씩 만들어 단어장에 넣습니다. 신어로 예상된 뜻은 합성 재료를 사람이 골라야 하므로 뺍니다. 뜻 분야를 고르면 그 분야만, 위의 발음 거르기 설정을 따릅니다">남은 뜻 전체 자동 생성 (예상 기원대로)</button><span class="hint">넣은 단어에는 "자동 생성" 태그가 붙고 단어장에서 회색으로 보입니다.</span></div>
       <p class="hint" id="gHint"></p>
       <p class="status" id="gStatus"></p>
       <div class="gen-find" id="gFind" hidden>
@@ -880,7 +880,7 @@ qeri</textarea>
     <button type="button" data-go="cond">생성 조건</button>
     <button type="button" data-go="find">발음 검색</button>
   </div>
-<script src="pef.js?v=1.37.0"></script>
+<script src="pef.js?v=1.37.1"></script>
 <script>
 (function () {
 "use strict";
@@ -3467,11 +3467,12 @@ function runAutoAll() {
   if (autoRunning) return;
   if (lex.status !== "ready") { $("gStatus").textContent = "단어장을 불러온 뒤 쓸 수 있습니다."; return; }
   var dom = $("gDomain").value, used = coverTest();
-  var todo = MEAN_LIST.filter(function (m) { return (!dom || String(m.f) === dom) && !used(m.text); });
+  /* 신어(compound)는 재료를 무작위로 합치면 뜻이 맞지 않으므로 자동 생성하지 않음 */
+  var todo = MEAN_LIST.filter(function (m) { return m.exp !== "compound" && (!dom || String(m.f) === dom) && !used(m.text); });
   if (!todo.length) { $("gStatus").textContent = "단어장에 없는 뜻이 없습니다."; return; }
   var cnt = {}; todo.forEach(function (m) { cnt[m.exp] = (cnt[m.exp] || 0) + 1; });
   var summ = Object.keys(cnt).map(function (k) { return ORIGIN_NAME[k] + " " + cnt[k]; }).join(", ");
-  if (!confirm("단어장에 없는 뜻 " + todo.length + "개(" + summ + ")에 단어를 하나씩 만들어 넣습니다. 넣은 단어에는 \"" + AUTO_TAG + "\" 태그가 붙습니다. 진행할까요?")) return;
+  if (!confirm("단어장에 없는 뜻 " + todo.length + "개(" + summ + ")에 단어를 하나씩 만들어 넣습니다(신어로 예상된 뜻은 뺌). 넣은 단어에는 \"" + AUTO_TAG + "\" 태그가 붙습니다. 진행할까요?")) return;
   autoRunning = true; $("gAll").disabled = true;
   var chk = { keys: {}, byLen: {}, heads: {}, pool: genPool(), noHard: $("gHard").checked, noNear: $("gNear").checked };
   lex.words.forEach(function (w) {
@@ -4144,11 +4145,11 @@ if (ghToken()) needSync(true); else needPublicPull();
 if (typeof window !== "undefined") window.__eklea = { convert: convert, compileAll: compileAll, state: state };
 })();
 </script>
-<script src="fed.js?v=1.37.0"></script>
-<script src="fed-model.js?v=1.37.0"></script>
-<script src="fed-ui.js?v=1.37.0"></script>
-<script src="fed-lex.js?v=1.37.0"></script>
-<script src="fed-judge.js?v=1.37.0"></script>
+<script src="fed.js?v=1.37.1"></script>
+<script src="fed-model.js?v=1.37.1"></script>
+<script src="fed-ui.js?v=1.37.1"></script>
+<script src="fed-lex.js?v=1.37.1"></script>
+<script src="fed-judge.js?v=1.37.1"></script>
 <script>(function(){var t=window.FED&&FED.VERSION?FED.VERSION:null;Array.prototype.forEach.call(document.querySelectorAll(".fedVerTxt"),function(n){n.textContent=t||"?";});var e2=document.getElementById("fedVerT");if(e2)e2.textContent=t||"?";var e=document.getElementById("fedVer");if(e)e.textContent=window.FED?(FED.VERSION||"(fed.js 구버전: 강력 새로고침 필요)"):"(fed.js 로드 실패)";})();</script>
 
 </body></html>
