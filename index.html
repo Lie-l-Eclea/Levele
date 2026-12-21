@@ -881,7 +881,7 @@ qeri</textarea>
     <button type="button" data-go="cond">생성 조건</button>
     <button type="button" data-go="find">발음 검색</button>
   </div>
-<script src="pef.js?v=1.37.3"></script>
+<script src="pef.js?v=1.37.4"></script>
 <script>
 (function () {
 "use strict";
@@ -3436,8 +3436,16 @@ function genPef() {
 }
 /* 뜻 하나에 그 뜻의 예상 기원으로 단어 하나를 만듦. 못 만들면 null */
 /* 뜻 하나에 그 뜻의 예상 기원으로 단어 하나를 만듦. 조건을 통과한 후보를 여러 개(AUTO_CANDS) 모은 뒤,
-   음소 기준(어원·음소 통계의 프랑스어 기준)보다 모자란 음소를 가장 많이 채우는 후보를 고름. 못 만들면 null */
-var AUTO_CANDS = 16, AUTO_NASAL = 0.25;
+   음소 기준(어원·음소 통계의 프랑스어 기준)보다 모자란 음소를 가장 많이 채우는 후보를 고름.
+   비음형 여부는 무작위가 아니라 뜻으로 정함(NASAL_KEYS). 못 만들면 null */
+/* 뜻별 비음형(@) 표시: 에라뉴어·에냥어 기원 뜻 중 비음형 화석이 되는 뜻의 개념 번호.
+   명사는 사람·동물·영적 존재 하나하나를 가리키는 말(무리·제도·몸의 일부·형용사는 제외),
+   동사는 끝점이 있는 변화(종결상 동사). 포브르어·학술 차용어는 문법적 비음화가 사라진 뒤 들어왔으므로 늘 구강형.
+   2026-12-21 자동 생성 대상 뜻(단어장에 사람이 고른 단어가 없던 뜻)만 판정함 */
+var NASAL_NOUN = ["C1366", "C76", "C1646", "C77", "C1304", "C1289", "C1200", "C1199", "C1217", "C1216", "C505", "C424", "C426", "C1262", "C1759", "C1760", "C1263", "C1758", "C1761", "C1640", "C1005", "C1383", "C406", "C1496", "C907", "C1618", "C1619", "C1327", "C2692", "C1985", "C1272", "C2693", "C1063", "C1642", "C1643", "C1669", "C490", "C2255", "C2254", "C2257", "C2256", "C2267", "C2266", "C2265", "C2264", "C237", "C236", "C1059", "C1058", "C1756", "C1981", "C1644", "C405", "C427", "C305", "C1617", "C306", "C1060", "C1832", "C3635", "C1053", "C3637", "E0009", "C1266", "E0010", "E0011", "E0012", "E0013", "C4048", "E0014", "C619", "C631", "C263", "C265", "C620", "C3254", "C3923", "C3924", "E0019", "E0020", "C2785", "C2640", "C958", "E0022", "E0023", "E0024", "C669", "E0026", "C597", "C881", "C877", "C979", "E0068", "C1042", "C359", "C1082", "C753", "C1038", "C1045", "C789", "C1306", "C482", "C1032", "C383", "C255", "C384", "C1325", "C1358", "C1332", "C791", "C1782", "C1545", "C1610", "C3978", "E0109", "E0112", "E0122", "C1941", "C1072", "C1940", "C1858", "C861", "C2020", "C1034", "C1144", "C1160", "C852", "C1973", "C3206", "E0131"];
+var NASAL_VERB = ["C737", "C127", "C1431", "C160", "C2334", "C203", "C1602", "C1152", "C1087", "C1904", "C1417", "C1996", "C1106", "C1978", "C3174", "C897", "C275", "C158", "C157", "C1486", "C179", "C2004", "C352", "C355", "C680", "C1437", "C1735", "C357", "C1501", "C46", "C211", "C1911", "C248", "C1786", "C460", "C2327", "C2865", "C2909", "C2224", "C2148", "C2891", "C2893", "C2870", "E0069", "C611", "E0070", "E0073", "E0075", "C3287", "E0079", "C1195", "C1444", "C1113", "C2866", "C501", "C1456", "C702", "C1088", "C66", "C1829", "C1107", "C581", "C1752", "C956", "C1387", "C749", "C692", "C1127", "C1922", "C142", "C2862", "C1445", "C2235", "C694", "C85", "C681", "C44", "C719", "C582", "C1823", "C718", "C1869", "C1571", "C1116", "C215", "C371", "C1359", "C1046", "C602", "C2857", "C2485", "C1806", "C1928", "C1572", "C1750", "C1528", "C1112", "C1723", "C1902", "C2022", "C1675", "C49", "C180", "C9", "C1660", "C685", "C3649", "C1003", "C1550", "C37", "C92", "C196", "C3638", "C421", "C1696", "C161", "C1170", "C484", "C983", "C988", "C713", "C1990", "C1377", "C1611", "C1084", "C1814"];
+var NASAL_KEYS = {}; NASAL_NOUN.concat(NASAL_VERB).forEach(function (k) { NASAL_KEYS[k] = true; });
+var AUTO_CANDS = 16;
 function phonKey(sg) { return sg === "ə" || sg === "œ" ? "ə/œ" : sg; }
 function autoScore(segs, chk) {
   if (!segs.length) return -1e9;
@@ -3446,15 +3454,15 @@ function autoScore(segs, chk) {
   return sum / segs.length;
 }
 function autoWordFor(m, chk) {
-  var org = m.exp, pool = org === "compound" ? chk.pool : null, cands = [], local = {};
+  var org = m.exp, pool = org === "compound" ? chk.pool : null, cands = [], local = {}, nas = !!NASAL_KEYS[m.key];
   for (var t = 0; t < 1200 && cands.length < AUTO_CANDS; t++) {
-    var c = null, nas = Math.random() < AUTO_NASAL;
+    var c = null;
     if (org === "eragne" || org === "learned") { var r = genA(sylCount(0)); if (r) c = { input: (org === "learned" ? "&" : nas ? "@" : "") + r }; }
     else if (org === "compound") { if (pool.length > 1) { var e = genE(pool); if (e) c = { input: e.input, note: "구성: " + e.meaning }; } }
     else if (org === "egnand" || org === "fovre") {
       var p = genPef(), d = window.PEF && window.PEF.derive(p);
       if (d) {
-        if (org === "egnand") { if (aLegal(d.eklaia)) c = { input: (nas && !/^@/.test(d.eklaia) ? "@" : "") + d.eklaia, pef: d.pef }; }
+        if (org === "egnand") { var ek = d.eklaia.replace(/^@/, ""); if (aLegal(ek)) c = { input: (nas ? "@" : "") + ek, pef: d.pef }; }
         else if (d.fovre && d.fovre.length > 2) c = { input: d.fovre, pef: d.pef };
       }
     }
@@ -3511,6 +3519,7 @@ function runAutoAll() {
       var m = todo[i++], c = autoWordFor(m, chk);
       if (!c) { miss.push(m.text); continue; }
       var tags = [AUTO_TAG];
+      if (/^@/.test(c.input)) { tags.push(FOSSIL); if (NASAL_VERB.indexOf(m.key) >= 0) tags.push("종결상 동사"); }
       if (m.exp === "egnand") tags.push("에냥어 기원");
       if (m.exp === "fovre") tags.push("F 기원");
       if (m.exp === "compound") tags.push("후대 합성어");
@@ -4169,11 +4178,11 @@ if (ghToken()) needSync(true); else needPublicPull();
 if (typeof window !== "undefined") window.__eklea = { convert: convert, compileAll: compileAll, state: state };
 })();
 </script>
-<script src="fed.js?v=1.37.3"></script>
-<script src="fed-model.js?v=1.37.3"></script>
-<script src="fed-ui.js?v=1.37.3"></script>
-<script src="fed-lex.js?v=1.37.3"></script>
-<script src="fed-judge.js?v=1.37.3"></script>
+<script src="fed.js?v=1.37.4"></script>
+<script src="fed-model.js?v=1.37.4"></script>
+<script src="fed-ui.js?v=1.37.4"></script>
+<script src="fed-lex.js?v=1.37.4"></script>
+<script src="fed-judge.js?v=1.37.4"></script>
 <script>(function(){var t=window.FED&&FED.VERSION?FED.VERSION:null;Array.prototype.forEach.call(document.querySelectorAll(".fedVerTxt"),function(n){n.textContent=t||"?";});var e2=document.getElementById("fedVerT");if(e2)e2.textContent=t||"?";var e=document.getElementById("fedVer");if(e)e.textContent=window.FED?(FED.VERSION||"(fed.js 구버전: 강력 새로고침 필요)"):"(fed.js 로드 실패)";})();</script>
 
 </body></html>
