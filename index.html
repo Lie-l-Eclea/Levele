@@ -624,6 +624,7 @@ qeri</textarea>
         <label class="check"><input type="checkbox" id="gHard" checked> 발음하기 어려운 형태 제외</label>
         <label class="check"><input type="checkbox" id="gMeanOn" checked> 아직 없는 뜻도 함께 생성</label>
         <label class="check"><input type="checkbox" id="gFit" checked> 고른 기원으로 예상되는 뜻만</label>
+        <label class="check" title="켜면 자동 생성 단어만 있는 뜻도 아직 없는 뜻으로 뽑습니다. 사람이 고른 단어를 넣으면 그 뜻의 자동 생성 단어는 빠집니다"><input type="checkbox" id="gRedoAuto"> 자동 생성 단어를 바꿀 뜻도 뽑기</label>
       </div>
       </details>
       <div class="gen-bar">
@@ -880,7 +881,7 @@ qeri</textarea>
     <button type="button" data-go="cond">생성 조건</button>
     <button type="button" data-go="find">발음 검색</button>
   </div>
-<script src="pef.js?v=1.37.1"></script>
+<script src="pef.js?v=1.37.2"></script>
 <script>
 (function () {
 "use strict";
@@ -3098,7 +3099,9 @@ function guessCon(mean) {
 }
 function conLabel(k) { for (var i = 0; i < MEAN_LIST.length; i++) if (MEAN_LIST[i].key === k) return MEAN_LIST[i].text; return k; }
 function pickMeanings(n, exclTexts) {
-  var dom = $("gDomain").value, used = coverTest(lex.words.filter(function (w) { return !isAuto(w); })), ex = {};
+  /* 기본은 자동 생성 단어도 그 뜻을 채운 것으로 봄. "자동 생성 단어를 바꿀 뜻도 뽑기"를 켜면 자동 생성 단어만 있는 뜻도 뽑음 */
+  var redo = $("gRedoAuto") && $("gRedoAuto").checked;
+  var dom = $("gDomain").value, used = coverTest(redo ? lex.words.filter(function (w) { return !isAuto(w); }) : lex.words), ex = {};
   exclTexts.forEach(function (t) { ex[t] = true; });
   var org = $("gOrigin").value; if (org === "egnand-person") org = "egnand";
   var fit = $("gFit").checked;
@@ -4145,11 +4148,11 @@ if (ghToken()) needSync(true); else needPublicPull();
 if (typeof window !== "undefined") window.__eklea = { convert: convert, compileAll: compileAll, state: state };
 })();
 </script>
-<script src="fed.js?v=1.37.1"></script>
-<script src="fed-model.js?v=1.37.1"></script>
-<script src="fed-ui.js?v=1.37.1"></script>
-<script src="fed-lex.js?v=1.37.1"></script>
-<script src="fed-judge.js?v=1.37.1"></script>
+<script src="fed.js?v=1.37.2"></script>
+<script src="fed-model.js?v=1.37.2"></script>
+<script src="fed-ui.js?v=1.37.2"></script>
+<script src="fed-lex.js?v=1.37.2"></script>
+<script src="fed-judge.js?v=1.37.2"></script>
 <script>(function(){var t=window.FED&&FED.VERSION?FED.VERSION:null;Array.prototype.forEach.call(document.querySelectorAll(".fedVerTxt"),function(n){n.textContent=t||"?";});var e2=document.getElementById("fedVerT");if(e2)e2.textContent=t||"?";var e=document.getElementById("fedVer");if(e)e.textContent=window.FED?(FED.VERSION||"(fed.js 구버전: 강력 새로고침 필요)"):"(fed.js 로드 실패)";})();</script>
 
 </body></html>
