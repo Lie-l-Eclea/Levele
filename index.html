@@ -881,7 +881,7 @@ qeri</textarea>
     <button type="button" data-go="cond">생성 조건</button>
     <button type="button" data-go="find">발음 검색</button>
   </div>
-<script src="pef.js?v=1.37.2"></script>
+<script src="pef.js?v=1.37.3"></script>
 <script>
 (function () {
 "use strict";
@@ -3435,35 +3435,52 @@ function genPef() {
   return syl.map(function (x) { return x.on + x.nu + x.co; }).join(".");
 }
 /* 뜻 하나에 그 뜻의 예상 기원으로 단어 하나를 만듦. 못 만들면 null */
+/* 뜻 하나에 그 뜻의 예상 기원으로 단어 하나를 만듦. 조건을 통과한 후보를 여러 개(AUTO_CANDS) 모은 뒤,
+   음소 기준(어원·음소 통계의 프랑스어 기준)보다 모자란 음소를 가장 많이 채우는 후보를 고름. 못 만들면 null */
+var AUTO_CANDS = 16, AUTO_NASAL = 0.25;
+function phonKey(sg) { return sg === "ə" || sg === "œ" ? "ə/œ" : sg; }
+function autoScore(segs, chk) {
+  if (!segs.length) return -1e9;
+  var sum = 0;
+  segs.forEach(function (sg) { var k = phonKey(sg); sum += (chk.ref[k] || 0) - (chk.total ? (chk.pc[k] || 0) / chk.total * 100 : 0); });
+  return sum / segs.length;
+}
 function autoWordFor(m, chk) {
-  var org = m.exp, pool = org === "compound" ? chk.pool : null;
-  for (var t = 0; t < 400; t++) {
-    var c = null;
-    if (org === "eragne" || org === "learned") { var r = genA(sylCount(0)); if (r) c = { input: (org === "learned" ? "&" : "") + r }; }
+  var org = m.exp, pool = org === "compound" ? chk.pool : null, cands = [], local = {};
+  for (var t = 0; t < 1200 && cands.length < AUTO_CANDS; t++) {
+    var c = null, nas = Math.random() < AUTO_NASAL;
+    if (org === "eragne" || org === "learned") { var r = genA(sylCount(0)); if (r) c = { input: (org === "learned" ? "&" : nas ? "@" : "") + r }; }
     else if (org === "compound") { if (pool.length > 1) { var e = genE(pool); if (e) c = { input: e.input, note: "구성: " + e.meaning }; } }
     else if (org === "egnand" || org === "fovre") {
       var p = genPef(), d = window.PEF && window.PEF.derive(p);
       if (d) {
-        if (org === "egnand") { if (aLegal(d.eklaia)) c = { input: d.eklaia, pef: d.pef }; }
+        if (org === "egnand") { if (aLegal(d.eklaia)) c = { input: (nas && !/^@/.test(d.eklaia) ? "@" : "") + d.eklaia, pef: d.pef }; }
         else if (d.fovre && d.fovre.length > 2) c = { input: d.fovre, pef: d.pef };
       }
     }
-    if (!c || chk.heads[c.input.toLowerCase()]) continue;
+    if (!c || chk.heads[c.input.toLowerCase()] || local[c.input]) continue;
+    local[c.input] = true;
     var out; try { out = convert(c.input); } catch (er) { continue; }
     var ipa = out.ipa.trim().replace(/‿/g, ""), sp = out.main.trim();
     if (!sp || !ipa) continue;
     if (chk.noHard && hardForm(ipa)) continue;
     var hk = homoKey(ipa); if (chk.keys[hk]) continue;
+    var me = ipaSegs(ipa);
     if (chk.noNear) {
-      var me = ipaSegs(ipa), L = me.length, near = false;
+      var L = me.length, near = false;
       [L - 1, L, L + 1].forEach(function (q) { (chk.byLen[q] || []).forEach(function (o) { if (!near && (L >= 3 || q >= 3) && nearOne(me, o)) near = true; }); });
       if (near) continue;
     }
-    chk.heads[c.input.toLowerCase()] = true; chk.keys[hk] = true;
-    (chk.byLen[ipaSegs(ipa).length] = chk.byLen[ipaSegs(ipa).length] || []).push(ipaSegs(ipa));
-    return c;
+    c.hk = hk; c.segs = me; c.ph = phonSegs(ipa); c.score = autoScore(c.ph, chk);
+    cands.push(c);
   }
-  return null;
+  if (!cands.length) return null;
+  cands.sort(function (x, y) { return y.score - x.score; });
+  var best = cands[0];
+  chk.heads[best.input.toLowerCase()] = true; chk.keys[best.hk] = true;
+  (chk.byLen[best.segs.length] = chk.byLen[best.segs.length] || []).push(best.segs);
+  best.ph.forEach(function (sg) { var k = phonKey(sg); chk.pc[k] = (chk.pc[k] || 0) + 1; chk.total++; });
+  return { input: best.input, note: best.note, pef: best.pef };
 }
 var autoRunning = false;
 function runAutoAll() {
@@ -3477,7 +3494,11 @@ function runAutoAll() {
   var summ = Object.keys(cnt).map(function (k) { return ORIGIN_NAME[k] + " " + cnt[k]; }).join(", ");
   if (!confirm("단어장에 없는 뜻 " + todo.length + "개(" + summ + ")에 단어를 하나씩 만들어 넣습니다(신어로 예상된 뜻은 뺌). 넣은 단어에는 \"" + AUTO_TAG + "\" 태그가 붙습니다. 진행할까요?")) return;
   autoRunning = true; $("gAll").disabled = true;
-  var chk = { keys: {}, byLen: {}, heads: {}, pool: genPool(), noHard: $("gHard").checked, noNear: $("gNear").checked };
+  var REF = ($("statRef") && $("statRef").value === "type") ? statT.pt : statT.p, ref = {};
+  Object.keys(REF).forEach(function (k) { var q = phonKey(k); ref[q] = (ref[q] || 0) + (REF[k] || 0); });
+  var sh0 = lexPhonShares(lex.words.filter(function (w) { return (w.input || "").trim() && !/지명|민족명|정당/.test(tagsOf(w).join(" ")); })), pc0 = {};
+  Object.keys(sh0.pc).forEach(function (k) { var q = phonKey(k); pc0[q] = (pc0[q] || 0) + sh0.pc[k]; });
+  var chk = { keys: {}, byLen: {}, heads: {}, pool: genPool(), noHard: $("gHard").checked, noNear: $("gNear").checked, ref: ref, pc: pc0, total: sh0.total };
   lex.words.forEach(function (w) {
     chk.heads[(w.input || "").toLowerCase()] = true;
     var o = convOne(w.input), hk = homoKey(o.ipa), sg = ipaSegs(o.ipa);
@@ -4148,11 +4169,11 @@ if (ghToken()) needSync(true); else needPublicPull();
 if (typeof window !== "undefined") window.__eklea = { convert: convert, compileAll: compileAll, state: state };
 })();
 </script>
-<script src="fed.js?v=1.37.2"></script>
-<script src="fed-model.js?v=1.37.2"></script>
-<script src="fed-ui.js?v=1.37.2"></script>
-<script src="fed-lex.js?v=1.37.2"></script>
-<script src="fed-judge.js?v=1.37.2"></script>
+<script src="fed.js?v=1.37.3"></script>
+<script src="fed-model.js?v=1.37.3"></script>
+<script src="fed-ui.js?v=1.37.3"></script>
+<script src="fed-lex.js?v=1.37.3"></script>
+<script src="fed-judge.js?v=1.37.3"></script>
 <script>(function(){var t=window.FED&&FED.VERSION?FED.VERSION:null;Array.prototype.forEach.call(document.querySelectorAll(".fedVerTxt"),function(n){n.textContent=t||"?";});var e2=document.getElementById("fedVerT");if(e2)e2.textContent=t||"?";var e=document.getElementById("fedVer");if(e)e.textContent=window.FED?(FED.VERSION||"(fed.js 구버전: 강력 새로고침 필요)"):"(fed.js 로드 실패)";})();</script>
 
 </body></html>
