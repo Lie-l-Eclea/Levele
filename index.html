@@ -145,6 +145,7 @@ details > summary:hover::before { background: var(--accent-soft); }
 /* 자동 생성 단어: 사람이 확인하기 전의 자리 채움이라 흐리게 */
 .lex-row.auto > button, .lex-row.auto .hw, .lex-row.auto .sp, .lex-row.auto .mn, .lex-row.auto .ip { color: var(--muted); }
 .lex-row.auto > button { opacity: .7; }
+.pef-link { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin-top: 6px; }
 .lex-more { display: block; width: 100%; margin: 8px 0; }
 .gen-all { margin: 4px 0 8px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .lex-row .mn { color: var(--fg); }
@@ -733,7 +734,10 @@ qeri</textarea>
           <div class="field"><label for="fMean">뜻</label><input id="fMean" autocomplete="off"></div>
           <div class="field"><label for="fInput">변환기 입력 (@ 비음형, % 포브르어 단어, &amp; 학술어, ^ 접어, ~ · 합성어)</label><input id="fInput" class="lang" autocomplete="off" spellcheck="false"></div>
           <div class="field"><label for="fNote">메모</label><input id="fNote" autocomplete="off"></div>
-          <div class="field"><label for="fPef">조어 어근 (에냥어·포브르어, 점으로 음절 구분)</label><input id="fPef" autocomplete="off" placeholder="예: kA.tu"></div>
+          <div class="field"><label for="fPef">조어 어근 (에냥어·포브르어, 점으로 음절 구분)</label><input id="fPef" autocomplete="off" placeholder="예: kA.tu">
+            <div class="pef-link"><select id="fPath" aria-label="조어에서 들어온 경로"><option value="egnand">에냥어 경로</option><option value="fovre">포브르어 경로</option></select>
+            <label class="check"><input type="checkbox" id="fLink" checked> 변환기 입력을 조어 어근에서 만들기</label></div>
+            <div class="hint" id="fPefHint"></div></div>
           <div class="field"><label for="fCon">개념 (뜻 목록의 뜻, 쉼표로 구분. 비우면 목록에 없는 뜻)</label><input id="fCon" autocomplete="off" list="conList" placeholder="예: 길 (큰길), 길 (오가는)"><datalist id="conList"></datalist><div class="hint" id="fConHint"></div></div>
           <div class="field"><label for="fTags">태그 (쉼표로 구분)</label><input id="fTags" autocomplete="off"></div>
           <div class="field"><label for="fFossil">비음형 화석</label><label class="check"><input type="checkbox" id="fFossil"> 비음형으로 전해진 단어 (입력 앞에 @)</label></div>
@@ -882,7 +886,7 @@ qeri</textarea>
     <button type="button" data-go="cond">생성 조건</button>
     <button type="button" data-go="find">발음 검색</button>
   </div>
-<script src="pef.js?v=1.37.5"></script>
+<script src="pef.js?v=1.38.0"></script>
 <script>
 (function () {
 "use strict";
@@ -2335,6 +2339,7 @@ function openForm(w) {
   $("fInput").value = w ? w.input || "" : "";
   $("fNote").value = w ? w.note || "" : "";
   $("fPef").value = w ? w.pef || "" : "";
+  pefOpen(w);
   conListFill();
   conTouched = !!(w && Array.isArray(w.con));
   $("fCon").value = w ? (Array.isArray(w.con) ? w.con : guessCon(w.mean || "")).map(conLabel).join(", ") : "";
@@ -2350,6 +2355,41 @@ function openForm(w) {
   $("fHead").focus();
 }
 function closeForm() { $("lexForm").hidden = true; lex.editing = null; }
+/* 에냥어·포브르어 단어: 조어 어근이 있으면 변환기 입력을 그 어근에서 만들고, 비음형 여부만 고르게 함.
+   에냥어 경로는 에클라이아어 차용형, 포브르어 경로는 %형(포브르어는 늘 구강형).
+   어근에서 만든 형태와 다르게 저장된 단어(잘라 낸 형태 등)는 열 때 연동을 끔 */
+function pefDerived() {
+  var p = $("fPef").value.trim();
+  if (!p || !window.PEF) return null;
+  var d = window.PEF.derive(p.replace(/_/g, "."));
+  if (!d) return null;
+  var base = $("fPath").value === "fovre" ? d.fovre : d.eklaia.replace(/^@/, "");
+  return { d: d, base: base };
+}
+function pefApply() {
+  var on = $("fLink").checked && !!$("fPef").value.trim();
+  var fov = $("fPath").value === "fovre";
+  $("fInput").readOnly = on;
+  $("fFossil").disabled = on && fov;
+  if (on && fov) $("fFossil").checked = false;
+  var r = pefDerived(), h = $("fPefHint");
+  if (!$("fPef").value.trim()) { h.textContent = ""; return; }
+  if (!r) { h.textContent = "조어 어근을 읽지 못했습니다."; return; }
+  h.textContent = fov ? "포브르어형 " + r.d.fovre : "에냥어형 " + r.d.egnand + " → 에클라이아어 " + r.d.eklaia.replace(/^@/, "");
+  if (on) { $("fInput").value = ($("fFossil").checked ? "@" : "") + r.base; previewForm(); }
+}
+function pefOpen(w) {
+  var inp = w ? (w.input || "") : "";
+  var fov = /^@?%/.test(inp) || (w && tagsOf(w).indexOf("F 기원") >= 0);
+  $("fPath").value = fov ? "fovre" : "egnand";
+  var r = pefDerived(), cur = inp.replace(/^@/, "");
+  $("fLink").checked = !w || !w.pef || (!!r && r.base === cur);
+  pefApply();
+  if (w && w.pef && !$("fLink").checked) $("fPefHint").textContent += (r ? " (저장된 입력이 이 형태와 달라 연동을 꺼 둠)" : "");
+}
+$("fPef").addEventListener("input", pefApply);
+$("fPath").addEventListener("change", pefApply);
+$("fLink").addEventListener("change", pefApply);
 var inputTouched = false, conTouched = false;
 function conParse() {
   var bad = [], keys = [];
@@ -2420,6 +2460,7 @@ function flashLex(msg) {
   setTimeout(function () { renderLex(); }, 2500);
 }
 $("fFossil").addEventListener("change", function () {
+  if ($("fLink").checked && $("fPef").value.trim()) { pefApply(); inputTouched = true; return; }
   var v = $("fInput").value.trim();
   if ($("fFossil").checked) { if (v && v.indexOf("@") < 0) $("fInput").value = "@" + v; }
   else { $("fInput").value = v.replace(/@/g, ""); }
@@ -4201,11 +4242,11 @@ if (ghToken()) needSync(true); else needPublicPull();
 if (typeof window !== "undefined") window.__eklea = { convert: convert, compileAll: compileAll, state: state };
 })();
 </script>
-<script src="fed.js?v=1.37.5"></script>
-<script src="fed-model.js?v=1.37.5"></script>
-<script src="fed-ui.js?v=1.37.5"></script>
-<script src="fed-lex.js?v=1.37.5"></script>
-<script src="fed-judge.js?v=1.37.5"></script>
+<script src="fed.js?v=1.38.0"></script>
+<script src="fed-model.js?v=1.38.0"></script>
+<script src="fed-ui.js?v=1.38.0"></script>
+<script src="fed-lex.js?v=1.38.0"></script>
+<script src="fed-judge.js?v=1.38.0"></script>
 <script>(function(){var t=window.FED&&FED.VERSION?FED.VERSION:null;Array.prototype.forEach.call(document.querySelectorAll(".fedVerTxt"),function(n){n.textContent=t||"?";});var e2=document.getElementById("fedVerT");if(e2)e2.textContent=t||"?";var e=document.getElementById("fedVer");if(e)e.textContent=window.FED?(FED.VERSION||"(fed.js 구버전: 강력 새로고침 필요)"):"(fed.js 로드 실패)";})();</script>
 
 </body></html>
