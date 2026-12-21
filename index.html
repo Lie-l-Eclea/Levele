@@ -145,6 +145,7 @@ details > summary:hover::before { background: var(--accent-soft); }
 /* 자동 생성 단어: 사람이 확인하기 전의 자리 채움이라 흐리게 */
 .lex-row.auto > button, .lex-row.auto .hw, .lex-row.auto .sp, .lex-row.auto .mn, .lex-row.auto .ip { color: var(--muted); }
 .lex-row.auto > button { opacity: .7; }
+.lex-more { display: block; width: 100%; margin: 8px 0; }
 .gen-all { margin: 4px 0 8px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .lex-row .mn { color: var(--fg); }
 .badge { display: inline-block; font-family: var(--font-ui); font-size: 0.68rem; font-weight: 700; border-radius: 999px; padding: 0 7px; margin-left: 6px; vertical-align: 2px; background: var(--err-soft); color: var(--err); }
@@ -881,7 +882,7 @@ qeri</textarea>
     <button type="button" data-go="cond">생성 조건</button>
     <button type="button" data-go="find">발음 검색</button>
   </div>
-<script src="pef.js?v=1.37.4"></script>
+<script src="pef.js?v=1.37.5"></script>
 <script>
 (function () {
 "use strict";
@@ -2188,17 +2189,17 @@ function convOne(inp) {
 }
 function headKey(h) { return (h || "").toLowerCase().replace(/[()\-'\s,\/]/g, ""); }
 
-function renderLex() {
-  var list = $("lexList"), status = $("lexStatus");
-  if (!list) return;
-  list.innerHTML = "";
-  if (lex.status === "loading") { status.textContent = "단어장을 불러오는 중입니다."; return; }
-  if (lex.status === "unavailable") { status.textContent = "이 화면에서는 단어장을 쓸 수 없습니다. 페이지를 새로 고쳐 주세요."; return; }
-  if (lex.status === "error") { status.textContent = "단어장을 불러오지 못했습니다 (" + lex.err + "). 페이지를 새로 고쳐 주세요."; return; }
-
+/* 단어장 분석(변환·같은 형태·같은 발음·유사음)은 단어가 바뀔 때만 다시 함.
+   검색어나 거르기만 바꿀 때는 저장해 둔 결과를 씀 */
+var lexAn = null;
+function lexAnalysis() {
+  var sig = lex.words.length + "\u0001" + lex.words.map(function (w) { return (w.id || "") + "\u0002" + (w.input || "") + "\u0002" + (w.head || "") + "\u0002" + (w.mean || "") + "\u0002" + tagsOf(w).join(",") + "\u0002" + (w.note || "") + "\u0002" + (w.pef || "") + "\u0002" + (w.n || ""); }).join("\u0001");
+  if (lexAn && lexAn.sig === sig) return lexAn;
   var words = lex.words.map(function (w) {
     var c = convOne(w.input);
-    return { w: w, key: headKey(w.head), spell: c.spell, ipa: c.ipa, ko: c.ko };
+    var x = { w: w, key: headKey(w.head), spell: c.spell, ipa: c.ipa, ko: c.ko };
+    x.hay = [w.head, w.mean, w.input, c.spell, w.note, w.pef, tagsOf(w).join(" ")].join("\u0001").toLowerCase();
+    return x;
   });
   var byHead = {};
   words.forEach(function (x) { if (x.key) (byHead[x.key] = byHead[x.key] || []).push(x); });
@@ -2209,6 +2210,20 @@ function renderLex() {
     x.homoW = g.homo.map(function (o) { return o.x; }); x.nearW = g.near.map(function (o) { return o.x; });
     x.homo = x.homoW.length > 0; x.near = x.nearW.length > 0;
   });
+  lexAn = { sig: sig, words: words, byHead: byHead };
+  return lexAn;
+}
+/* 목록은 한 번에 LEX_PAGE개만 그리고 "더 보기"로 늘림 */
+var LEX_PAGE = 150, lexLimit = LEX_PAGE;
+function renderLex() {
+  var list = $("lexList"), status = $("lexStatus");
+  if (!list) return;
+  list.innerHTML = "";
+  if (lex.status === "loading") { status.textContent = "단어장을 불러오는 중입니다."; return; }
+  if (lex.status === "unavailable") { status.textContent = "이 화면에서는 단어장을 쓸 수 없습니다. 페이지를 새로 고쳐 주세요."; return; }
+  if (lex.status === "error") { status.textContent = "단어장을 불러오지 못했습니다 (" + lex.err + "). 페이지를 새로 고쳐 주세요."; return; }
+
+  var an = lexAnalysis(), words = an.words, byHead = an.byHead;
   var sameCount = Object.keys(byHead).filter(function (k) { return byHead[k].length > 1; }).length;
   var homoCount = words.filter(function (x) { return x.homo; }).length;
   var nearCount = words.filter(function (x) { return x.near; }).length;
@@ -2237,7 +2252,7 @@ function renderLex() {
     if (lex.filter === "note" && !(x.w.note || "").trim()) return false;
     if (tagSel.value && tagsOf(x.w).indexOf(tagSel.value) < 0) return false;
     if (!q) return true;
-    return [x.w.head, x.w.mean, x.w.input, x.spell, x.w.note, x.w.pef, tagsOf(x.w).join(" ")].some(function (v) { return (v || "").toLowerCase().indexOf(q) >= 0; });
+    return x.hay.indexOf(q) >= 0;
   });
   var sort = $("lexSort").value;
   shown.sort(function (a, b) {
@@ -2251,7 +2266,7 @@ function renderLex() {
   if (!shown.length) { list.innerHTML = '<p class="empty">조건에 맞는 단어가 없습니다.</p>'; return; }
 
   var frag = document.createDocumentFragment();
-  shown.forEach(function (x) {
+  shown.slice(0, lexLimit).forEach(function (x) {
     var row = document.createElement("div"); row.className = "lex-row" + (isAuto(x.w) ? " auto" : "");
     var b = document.createElement("button"); b.type = "button";
     var hw = document.createElement("span"); hw.className = "hw"; hw.textContent = x.w.head || "(형태 없음)";
@@ -2273,6 +2288,12 @@ function renderLex() {
     b.addEventListener("click", function () { openForm(x.w); });
     row.appendChild(b); frag.appendChild(row);
   });
+  if (shown.length > lexLimit) {
+    var more = document.createElement("button"); more.type = "button"; more.className = "lex-more";
+    more.textContent = "더 보기 (" + lexLimit + " / " + shown.length + ")";
+    more.addEventListener("click", function () { lexLimit += LEX_PAGE * 2; renderLex(); });
+    frag.appendChild(more);
+  }
   list.appendChild(frag);
 }
 
@@ -2404,13 +2425,15 @@ $("fFossil").addEventListener("change", function () {
   else { $("fInput").value = v.replace(/@/g, ""); }
   inputTouched = true; previewForm();
 });
-$("lexTag").addEventListener("change", renderLex);
-$("lexRoot").addEventListener("change", renderLex);
-$("lexSearch").addEventListener("input", renderLex);
-$("lexSort").addEventListener("change", renderLex);
+$("lexTag").addEventListener("change", function () { lexLimit = LEX_PAGE; renderLex(); });
+$("lexRoot").addEventListener("change", function () { lexLimit = LEX_PAGE; renderLex(); });
+/* 검색은 입력이 잠시 멈췄을 때만 다시 그림 */
+var lexSearchT = 0;
+$("lexSearch").addEventListener("input", function () { clearTimeout(lexSearchT); lexSearchT = setTimeout(function () { lexLimit = LEX_PAGE; renderLex(); }, 180); });
+$("lexSort").addEventListener("change", function () { lexLimit = LEX_PAGE; renderLex(); });
 $("lexChips").addEventListener("click", function (e) {
   var c = e.target.closest(".chip"); if (!c) return;
-  lex.filter = c.getAttribute("data-filter");
+  lex.filter = c.getAttribute("data-filter"); lexLimit = LEX_PAGE;
   Array.prototype.forEach.call(document.querySelectorAll(".chip"), function (x) { x.setAttribute("aria-pressed", x === c ? "true" : "false"); });
   renderLex();
 });
@@ -4178,11 +4201,11 @@ if (ghToken()) needSync(true); else needPublicPull();
 if (typeof window !== "undefined") window.__eklea = { convert: convert, compileAll: compileAll, state: state };
 })();
 </script>
-<script src="fed.js?v=1.37.4"></script>
-<script src="fed-model.js?v=1.37.4"></script>
-<script src="fed-ui.js?v=1.37.4"></script>
-<script src="fed-lex.js?v=1.37.4"></script>
-<script src="fed-judge.js?v=1.37.4"></script>
+<script src="fed.js?v=1.37.5"></script>
+<script src="fed-model.js?v=1.37.5"></script>
+<script src="fed-ui.js?v=1.37.5"></script>
+<script src="fed-lex.js?v=1.37.5"></script>
+<script src="fed-judge.js?v=1.37.5"></script>
 <script>(function(){var t=window.FED&&FED.VERSION?FED.VERSION:null;Array.prototype.forEach.call(document.querySelectorAll(".fedVerTxt"),function(n){n.textContent=t||"?";});var e2=document.getElementById("fedVerT");if(e2)e2.textContent=t||"?";var e=document.getElementById("fedVer");if(e)e.textContent=window.FED?(FED.VERSION||"(fed.js 구버전: 강력 새로고침 필요)"):"(fed.js 로드 실패)";})();</script>
 
 </body></html>
