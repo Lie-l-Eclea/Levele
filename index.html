@@ -888,7 +888,7 @@ qeri</textarea>
     <button type="button" data-go="cond">생성 조건</button>
     <button type="button" data-go="find">발음 검색</button>
   </div>
-<script src="pef.js?v=1.38.1"></script>
+<script src="pef.js?v=1.38.2"></script>
 <script>
 (function () {
 "use strict";
@@ -3900,6 +3900,13 @@ var GH_TOKEN_KEY = "eklea-gh-token-v1", GH_BASE_KEY = "eklea-gh-base-v1";
 var gh = { running: false, dirty: false, timer: null, applying: false, last: "", msg: "", kind: "" };
 function ghToken() { return (load(GH_TOKEN_KEY) || "").trim(); }
 function ghBase() { try { var b = JSON.parse(load(GH_BASE_KEY) || "null"); if (b && Array.isArray(b.words)) return b; } catch (e) {} return null; }
+/* 기준점은 GitHub에 실제로 있는 내용이어야 함(v: 2). 1.38.1까지는 아직 올리지 않은 단어도 기준점에 들어가, 다음 합치기에서 GitHub에서 지운 단어로 잘못 보고 삭제했음.
+   옛 기준점 가운데 올린 적이 없거나 토큰이 없는 것은, GitHub에 없는 항목을 기준점에서 빼서 남김. known: 전에 GitHub에 있었던 것이 확실한 id */
+function ghFixBase(b, list, remote, known) {
+  if (!b || b.v === 2 || (b.sha && ghToken())) return list;
+  var has = {}; remote.concat(known || []).forEach(function (w) { has[w.id] = 1; });
+  return list.filter(function (w) { return has[w.id]; });
+}
 function ghApi() { return "https://api.github.com/repos/" + GH.owner + "/" + GH.repo + "/contents/" + GH.path; }
 function ghHeaders() { return { "Authorization": "Bearer " + ghToken(), "Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" }; }
 function ghStable(o) {
@@ -3971,10 +3978,10 @@ function ghSync(push, auto, retried) {
       if (!confirm("처음 연결입니다. 이 브라우저 " + local.length + "개, GitHub " + rem.words.length + "개 단어를 합칩니다.\n(이 브라우저에만 있음 " + onlyL + "개, GitHub에만 있음 " + onlyR + "개, 같은 항목은 이 브라우저 내용이 우선)\n계속할까요?")) { ghSet("", "취소했습니다"); return; }
     }
     if (!base && auto) { ghSet("err", "처음 연결은 '지금 동기화' 버튼으로 한 번 확인해 주세요"); return; }
-    var merged = ghMerge(base ? base.words : null, local, rem.words);
+    var merged = ghMerge(base ? ghFixBase(base, base.words, rem.words, SEED_WORDS) : null, local, rem.words);
     var changedLocal = ghStable(merged) !== ghStable(local), changedRemote = ghStable(merged) !== ghStable(rem.words);
     var finish = function (sha) {
-      save(GH_BASE_KEY, JSON.stringify({ sha: sha, words: merged }));
+      save(GH_BASE_KEY, JSON.stringify({ v: 2, sha: sha, words: changedRemote && !push ? rem.words : merged }));
       if (changedLocal) { gh.applying = true; lex.words = merged; lexRefresh(); gh.applying = false; }
       gh.last = ghTime();
       ghSet("ok", gh.last + " 동기화됨 (" + merged.length + "개" + (changedLocal ? ", GitHub에서 받은 변경 반영" : "") + (changedRemote && push ? ", 저장함" : "") + ")");
@@ -4025,9 +4032,9 @@ function ghPublicPull() {
     var base = ghBase(), local = lex.words.slice();
     var untouched = ghStable(local) === ghStable(SEED_WORDS);
     if (!base && !untouched) { ghSet(gh.kind, gh.msg); return; }
-    var merged = (!base && untouched) ? rem.slice() : ghMerge(base ? base.words : null, local, rem);
+    var merged = (!base && untouched) ? rem.slice() : ghMerge(base ? ghFixBase(base, base.words, rem, SEED_WORDS) : null, local, rem);
     merged.sort(function (x, y) { return (x.n || 0) - (y.n || 0); });
-    save(GH_BASE_KEY, JSON.stringify({ sha: base ? base.sha : "", words: merged }));
+    save(GH_BASE_KEY, JSON.stringify({ v: 2, sha: base ? base.sha : "", words: rem }));
     if (ghStable(merged) !== ghStable(local)) { gh.applying = true; lex.words = merged; lexRefresh(); gh.applying = false; ghSet("ok", ghTime() + " GitHub의 최신 단어장을 불러왔습니다 (" + merged.length + "개)"); }
   }).catch(function () {});
 }
@@ -4199,10 +4206,10 @@ function needSync(push, retried) {
     return r.json().then(function (j) { var a = JSON.parse(ghB64dec(j.content || "")); if (!Array.isArray(a)) throw new Error("needs.json 형식이 올바르지 않습니다"); return { sha: j.sha, items: a }; });
   }).then(function (rem) {
     var base = needBase(), local = need.items.slice();
-    var merged = ghMerge(base ? base.items : null, local, rem.items);
+    var merged = ghMerge(base ? ghFixBase(base, base.items, rem.items) : null, local, rem.items);
     var chL = ghStable(merged) !== ghStable(local), chR = ghStable(merged) !== ghStable(rem.items);
     var finish = function (sha) {
-      save(NEED_BASE_KEY, JSON.stringify({ sha: sha, items: merged }));
+      save(NEED_BASE_KEY, JSON.stringify({ v: 2, sha: sha, items: chR && !push ? rem.items : merged }));
       if (chL) { need.applying = true; need.items = merged; needChanged(); need.applying = false; }
       needMsg(ghTime() + " 동기화됨 (" + merged.length + "개" + (chL ? ", GitHub에서 받은 변경 반영" : "") + (chR && push ? ", 저장함" : "") + ")");
     };
@@ -4223,8 +4230,8 @@ function needPublicPull() {
   return fetch(url, { cache: "no-store" }).then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); }).then(function (rem) {
     if (!Array.isArray(rem)) return;
     var base = needBase(), local = need.items.slice();
-    var merged = (!base && !local.length) ? rem.slice() : ghMerge(base ? base.items : null, local, rem);
-    save(NEED_BASE_KEY, JSON.stringify({ sha: base ? base.sha : "", items: merged }));
+    var merged = (!base && !local.length) ? rem.slice() : ghMerge(base ? ghFixBase(base, base.items, rem) : null, local, rem);
+    save(NEED_BASE_KEY, JSON.stringify({ v: 2, sha: base ? base.sha : "", items: rem }));
     if (ghStable(merged) !== ghStable(local)) { need.applying = true; need.items = merged; needChanged(); need.applying = false; }
   }).catch(function () {});
 }
@@ -4251,11 +4258,11 @@ if (ghToken()) needSync(true); else needPublicPull();
 if (typeof window !== "undefined") window.__eklea = { convert: convert, compileAll: compileAll, state: state };
 })();
 </script>
-<script src="fed.js?v=1.38.1"></script>
-<script src="fed-model.js?v=1.38.1"></script>
-<script src="fed-ui.js?v=1.38.1"></script>
-<script src="fed-lex.js?v=1.38.1"></script>
-<script src="fed-judge.js?v=1.38.1"></script>
+<script src="fed.js?v=1.38.2"></script>
+<script src="fed-model.js?v=1.38.2"></script>
+<script src="fed-ui.js?v=1.38.2"></script>
+<script src="fed-lex.js?v=1.38.2"></script>
+<script src="fed-judge.js?v=1.38.2"></script>
 <script>(function(){var t=window.FED&&FED.VERSION?FED.VERSION:null;Array.prototype.forEach.call(document.querySelectorAll(".fedVerTxt"),function(n){n.textContent=t||"?";});var e2=document.getElementById("fedVerT");if(e2)e2.textContent=t||"?";var e=document.getElementById("fedVer");if(e)e.textContent=window.FED?(FED.VERSION||"(fed.js 구버전: 강력 새로고침 필요)"):"(fed.js 로드 실패)";})();</script>
 
 </body></html>
